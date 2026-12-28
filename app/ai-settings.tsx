@@ -8,6 +8,7 @@ import {
 import {
   AI_PROVIDERS,
   deleteAiKey,
+  fetchAiModels,
   hasAiKey,
   loadAiSettings,
   providerById,
@@ -57,12 +58,36 @@ export default function AiSettingsPage() {
   const [keySaved, setKeySaved] = useState(false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [modelSearch, setModelSearch] = useState("");
+  const [modelsBusy, setModelsBusy] = useState(false);
+  const [modelsError, setModelsError] = useState("");
+
+  const refreshModels = async (s: AiSettings, keyOverride?: string) => {
+    setModelsBusy(true);
+    setModelsError("");
+    try {
+      const list = await fetchAiModels(s, keyOverride);
+      setModels(list);
+      setModelSearch("");
+    } catch (e: any) {
+      setModels([]);
+      setModelsError(
+        e?.message || "گرفتن فهرست مدل‌ها ناموفق بود؛ نام مدل را دستی وارد کن.",
+      );
+    } finally {
+      setModelsBusy(false);
+    }
+  };
 
   useEffect(() => {
     loadAiSettings().then(async (s) => {
       setSettings(s);
-      setKeySaved(await hasAiKey(s.provider));
+      const saved = await hasAiKey(s.provider);
+      setKeySaved(saved);
+      if (saved) refreshModels(s);
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!settings) {
@@ -90,8 +115,12 @@ export default function AiSettingsPage() {
     };
     await update(next);
     setKeyDraft("");
-    setKeySaved(await hasAiKey(id));
+    setModels([]);
+    setModelsError("");
+    const saved = await hasAiKey(id);
+    setKeySaved(saved);
     setStatus("");
+    if (saved) refreshModels(next);
   };
 
   const saveKey = async () => {
@@ -101,7 +130,8 @@ export default function AiSettingsPage() {
       await setAiKey(settings.provider, keyDraft);
       setKeyDraft("");
       setKeySaved(true);
-      setStatus("کلید رمزنگاری‌شده روی گوشی ذخیره شد.");
+      setStatus("کلید رمزنگاری‌شده روی گوشی ذخیره شد؛ در حال گرفتن فهرست مدل‌ها…");
+      refreshModels(settings);
     } catch (e: any) {
       setStatus(e?.message || "ذخیرهٔ کلید ناموفق بود.");
     } finally {
@@ -141,6 +171,7 @@ export default function AiSettingsPage() {
             await deleteAiKey(settings.provider);
             setKeySaved(false);
             setKeyDraft("");
+            setModels([]);
             setStatus("کلید حذف شد.");
           },
         },
@@ -231,7 +262,104 @@ export default function AiSettingsPage() {
           <SettingsCardDivider />
 
           <Div style={styles.section}>
-            <Span type="defaultSemiBold">مدل</Span>
+            <View style={styles.rowBetween}>
+              <Span type="defaultSemiBold">مدل</Span>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="تازه‌سازی فهرست مدل‌ها"
+                disabled={modelsBusy || (!keySaved && !keyDraft.trim())}
+                onPress={() => refreshModels(settings, keyDraft)}
+                style={[
+                  styles.ghostBtn,
+                  {
+                    borderColor: colors.divider,
+                    borderRadius: Math.min(colors.radiusControl, 18),
+                    opacity:
+                      modelsBusy || (!keySaved && !keyDraft.trim()) ? 0.45 : 1,
+                  },
+                ]}
+              >
+                <Span type="defaultSemiBold">
+                  {modelsBusy ? "در حال گرفتن…" : "↻ فهرست مدل‌ها"}
+                </Span>
+              </TouchableOpacity>
+            </View>
+            {!keySaved && !keyDraft.trim() && (
+              <Span style={[styles.hint, { color: colors.muted }]}>
+                اول کلید API را وارد و ذخیره کن تا فهرست مدل‌های همین
+                ارائه‌دهنده با کلید خودت گرفته شود.
+              </Span>
+            )}
+            {!!modelsError && (
+              <Span style={[styles.hint, { color: colors.theRed }]}>
+                {modelsError}
+              </Span>
+            )}
+            {models.length > 0 && (
+              <>
+                <TextInput
+                  value={modelSearch}
+                  onChangeText={setModelSearch}
+                  placeholder={`جست‌وجو میان ${models.length} مدل…`}
+                  placeholderTextColor={colors.placeHolderColor}
+                  accessibilityLabel="جست‌وجوی مدل"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={inputStyle}
+                />
+                <ScrollView
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator
+                  style={[
+                    styles.modelList,
+                    {
+                      borderColor: colors.divider,
+                      borderRadius: Math.min(colors.radiusCard, 18),
+                    },
+                  ]}
+                >
+                  {models
+                    .filter((m) =>
+                      m.toLowerCase().includes(modelSearch.trim().toLowerCase()),
+                    )
+                    .map((m) => {
+                      const active = m === settings.model;
+                      return (
+                        <TouchableOpacity
+                          key={m}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active }}
+                          accessibilityLabel={`مدل ${m}`}
+                          onPress={() => update({ ...settings, model: m })}
+                          style={[
+                            styles.modelRow,
+                            {
+                              backgroundColor: active
+                                ? colors.infoBackground
+                                : "transparent",
+                            },
+                          ]}
+                        >
+                          <Span
+                            type={active ? "defaultBold" : "default"}
+                            style={styles.modelName}
+                          >
+                            {m}
+                          </Span>
+                          {active && (
+                            <Span type="defaultBold" style={{ color: colors.tint }}>
+                              ✓
+                            </Span>
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                </ScrollView>
+              </>
+            )}
+            <Span style={[styles.hint, { color: colors.muted }]}>
+              مدل انتخابی: {settings.model || "—"} (یا نام مدل را دستی وارد کن)
+            </Span>
             <TextInput
               value={settings.model}
               onChangeText={(model) => setSettings({ ...settings, model })}
@@ -402,6 +530,23 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  modelList: { borderWidth: 1, maxHeight: 260 },
+  modelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    minHeight: 48,
+  },
+  modelName: { flexShrink: 1, fontSize: 14 },
   primaryBtn: { paddingVertical: 12, paddingHorizontal: 18, alignItems: "center" },
   ghostBtn: {
     paddingVertical: 12,

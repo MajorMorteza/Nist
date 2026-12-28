@@ -334,6 +334,86 @@ export async function testAssistantConnection(
   );
 }
 
+// ---- model list (fetched with the user's own key, like Vibe) ----
+export async function fetchAiModels(
+  s: AiSettings,
+  keyOverride?: string,
+): Promise<string[]> {
+  const key = keyOverride?.trim() || (await getAiKey(s.provider));
+  if (!key) throw new AiError("اول کلید API را وارد و ذخیره کن.");
+  const base = (s.baseUrl || providerById(s.provider).defaultBaseUrl)
+    .trim()
+    .replace(/\/+$/, "");
+  if (!base) throw new AiError("آدرس پایهٔ سرویس سفارشی را وارد کن.");
+  const headers: Record<string, string> = {};
+  if (s.provider === "gemini") headers["x-goog-api-key"] = key;
+  else headers.Authorization = `Bearer ${key}`;
+  if (s.provider === "openrouter") {
+    headers["HTTP-Referer"] = "https://github.com/MajorMorteza/Nist";
+    headers["X-Title"] = "nist";
+  }
+  const getJson = async (url: string): Promise<any> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(url, { headers, signal: controller.signal });
+      const text = await res.text();
+      if (!res.ok) throw new AiError(friendlyError(res.status, text));
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new AiError("فهرست مدل‌ها خوانا نبود؛ دوباره تلاش کن.");
+      }
+    } catch (e: any) {
+      if (e instanceof AiError) throw e;
+      if (e?.name === "AbortError")
+        throw new AiError("گرفتن فهرست مدل‌ها خیلی طول کشید؛ اینترنت را بررسی کن.");
+      throw new AiError("اتصال برای گرفتن فهرست مدل‌ها برقرار نشد؛ اینترنت را بررسی کن.");
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let models: string[] = [];
+  if (s.provider === "gemini") {
+    let pageToken = "";
+    for (let page = 0; page < 5; page++) {
+      const url =
+        `${base}/models?pageSize=1000` +
+        (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
+      const json = await getJson(url);
+      for (const m of json?.models ?? []) {
+        const methods: string[] = m?.supportedGenerationMethods ?? [];
+        if (!methods.includes("generateContent")) continue;
+        const name = String(m?.name ?? "").replace(/^models\//, "");
+        if (name) models.push(name);
+      }
+      pageToken = json?.nextPageToken ?? "";
+      if (!pageToken) break;
+    }
+  } else {
+    const json = await getJson(`${base}/models`);
+    models = (json?.data ?? [])
+      .map((m: any) => String(m?.id ?? ""))
+      .filter(Boolean);
+    if (s.provider === "openai") {
+      models = models.filter(
+        (id) =>
+          /^(gpt-|o[134](-|$)|chatgpt-)/.test(id) &&
+          !/(embedding|whisper|tts|dall-e|moderation|realtime|audio|image|search|transcribe|instruct)/.test(
+            id,
+          ),
+      );
+    }
+  }
+  models = [...new Set(models)].sort((a, b) => a.localeCompare(b));
+  if (!models.length)
+    throw new AiError(
+      "ارائه‌دهنده مدلی برنگرداند؛ نام مدل را دستی وارد کن یا کلید و آدرس پایه را بررسی کن.",
+    );
+  return models;
+}
+
 // ---- transaction proposal parsing ----
 export interface TransactionProposal {
   type: "spending" | "income";

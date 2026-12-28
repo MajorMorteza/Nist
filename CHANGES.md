@@ -1,5 +1,9 @@
 # Changes
 
+## nist 0.0.6 (7 Dey 1405)
+
+- AI model picker in Settings → «دستیار هوش مصنوعی»: after the key is saved, the live model list of that provider is fetched with the user's own key (Gemini `GET /v1beta/models`, only `generateContent` models; OpenAI `/v1/models`, chat models only; OpenRouter/Meta/custom `/models`), shown in a searchable picker with a refresh button; the chosen model is saved and used by chat. Manual model-name entry stays as fallback, with clear Persian errors. The key is never logged
+
 ## nist 0.0.5 (7 Dey 1405)
 
 - AI assistant with the user's own provider key (Gemini/OpenAI/OpenRouter/Meta/custom), adapted from Vibe Player's protocol with prompt caching; key encrypted on-device with Android Keystore, never in plain text or logs

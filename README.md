@@ -1,4 +1,4 @@
-# nist — 0.0.5
+# nist — 0.0.6
 
 Personal finance manager, a WinUI 3 redesign/fork of [Para](https://github.com/pooyabe/Para) by pooyabe. Offline, private, Jalali calendar, Persian RTL.
 

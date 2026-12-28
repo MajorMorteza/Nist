@@ -8,7 +8,7 @@ import { Span } from "./Span";
 
 import { Colors } from "@/constants/Colors";
 import { useShamsiDate } from "@/hooks/BackEnd/useShamsiDate";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 
 // The component below is named `Date`, which shadows the global Date in this
 // module, so keep an explicit reference for date conversions.
@@ -45,7 +45,7 @@ export function Date({
   const [modalVisible, setModalVisible] = useState(false);
 
   const colorScheme = useColorScheme() as "light" | "dark";
-  const colors = Colors[colorScheme];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
 
   const { nowJalali, toGregorian, toJalali } = useShamsiDate();
@@ -241,7 +241,7 @@ export function Date({
                 borderRadius: 100,
                 marginTop: 12,
                 height: 50,
-                backgroundColor: Colors[colorScheme].theDarkBlue,
+                backgroundColor: colors.theDarkBlue,
               }}
             />
           </Div>

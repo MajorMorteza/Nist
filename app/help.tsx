@@ -7,7 +7,7 @@ import {
 } from "@/components/pageParts/SettingsTemplate";
 import { useInteractiveTour } from "@/components/Tour/TourController";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { Fragment, useState } from "react";
 import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -41,7 +41,7 @@ const sections = [
 ];
 
 export default function HelpPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [expandedSection, setExpandedSection] = useState<number | null>(null);
   const { startInteractiveTour } = useInteractiveTour();

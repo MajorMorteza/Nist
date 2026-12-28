@@ -19,19 +19,19 @@ import { useReportData } from "@/hooks/BackEnd/Pages/useReportData";
 import { type RangeType } from "@/hooks/BackEnd/useDateRange";
 
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 
 export default function ReportPage() {
   // spending pie chart colors
   const colorScheme = useColorScheme() as "light" | "dark";
-  const colors = Colors[colorScheme];
+  const colors = useColors();
 
   const SpendingPieColors = useMemo(() => {
     const pieColors: string[] = [];
 
     for (let index = 10; index > 0; index -= 1) {
       const tune = index !== 10 ? `${index}f` : `ff`;
-      pieColors.push(Colors[colorScheme].theLightBlue + tune);
+      pieColors.push(colors.theLightBlue + tune);
     }
 
     return pieColors;
@@ -102,20 +102,20 @@ export default function ReportPage() {
               paddingLeft: 7,
               justifyContent: "space-around",
               alignItems: "center",
-              borderColor: Colors[colorScheme].theOrange,
+              borderColor: colors.theOrange,
             }}
           >
             <IconSymbol
               type="MaterialIcons"
               name="list-alt"
               size={15}
-              color={Colors[colorScheme].text}
+              color={colors.text}
             />
             <Span
               type="default"
               style={{
                 fontSize: 12,
-                color: Colors[colorScheme].text,
+                color: colors.text,
               }}
             >
               تراکنش‌ها
@@ -195,7 +195,7 @@ export default function ReportPage() {
           <OveralLineChart
             barData={overalSpendingReport}
             title="هزینه‌ها"
-            color={Colors[colorScheme].theOrange}
+            color={colors.theOrange}
           />
 
           <PieChartOne data={percentageSpendingReport} title="بیشتر چی خریدی" />
@@ -203,7 +203,7 @@ export default function ReportPage() {
           <OveralLineChart
             barData={overalIncomeReport}
             title="درآمدها"
-            color={Colors[colorScheme].income}
+            color={colors.income}
           />
 
           <PieChartOne data={incomeDistribution} title="درآمد از کجا بوده؟" />

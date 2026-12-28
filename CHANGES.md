@@ -1,5 +1,11 @@
 # Changes
 
+## nist 0.0.3 (7 Dey 1405)
+
+- Welcome name-entry screen on first run (and after updating when no name is saved): empty-wallet logo, «سلام! اسمت چیه؟», name input, «شروع کنیم»; name stored locally in app_settings (`user_name`)
+- Home header greets the saved user name instead of a hardcoded name
+- Name can be edited later in Settings → Appearance («نام تو»)
+
 - Fix category rename modal staying under the keyboard on Android
 - Add a loan reminders management section to Settings with an instructional empty state
 - Add an Appearance settings page separating theme and category sort order (by name or most used) across category selectors

@@ -3,10 +3,9 @@
  * Motion adapted from Open UI patterns (spring press, staggered reveal,
  * sliding capsule) and Inspora inspiration — no copied assets.
  */
-import { Colors, Radius } from "@/constants/Colors";
 import { getSetting } from "@/hooks/DB/actions/getSetting";
 import { setSetting } from "@/hooks/DB/actions/setSetting";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import React, { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, {
@@ -119,18 +118,18 @@ export function AcrylicCard({
   children: ReactNode;
   style?: ViewStyle | ViewStyle[];
 }) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.acrylic, borderColor: colors.acrylicBorder },
+        { backgroundColor: colors.acrylic, borderColor: colors.acrylicBorder, borderRadius: colors.radiusCard },
         style,
       ]}
     >
       <View
         pointerEvents="none"
-        style={[styles.specular, { backgroundColor: colors.specular }]}
+        style={[styles.specular, { backgroundColor: colors.specular, left: colors.radiusCard, right: colors.radiusCard }]}
       />
       {children}
     </View>
@@ -139,7 +138,6 @@ export function AcrylicCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radius.card,
     borderWidth: 1,
     padding: 16,
     overflow: "hidden",
@@ -147,8 +145,6 @@ const styles = StyleSheet.create({
   specular: {
     position: "absolute",
     top: 0,
-    left: Radius.card,
-    right: Radius.card,
     height: 1,
     opacity: 0.7,
   },

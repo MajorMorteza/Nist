@@ -1,11 +1,10 @@
 import { Stack } from "expo-router";
 import "react-native-reanimated";
 
-import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useColors } from "@/hooks/useColorScheme";
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme() as "light" | "dark";
+  const colors = useColors();
 
   return (
     <Stack
@@ -13,10 +12,7 @@ export default function RootLayout() {
       screenOptions={{
         headerShown: false,
         contentStyle: {
-          backgroundColor:
-            colorScheme === "dark"
-              ? Colors["dark"].background
-              : Colors["light"].background,
+          backgroundColor: colors.background,
         },
       }}
     >

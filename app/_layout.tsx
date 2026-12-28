@@ -8,7 +8,8 @@ import { Colors } from "@/constants/Colors";
 import { refreshLoanReminderSchedules } from "@/hooks/BackEnd/loanReminders/loanReminderSchedules";
 import { registerLoanReminderNotificationHandler } from "@/hooks/BackEnd/loanReminders/reminderNotifications";
 import { initializeDatabase } from "@/hooks/DB";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
+import { useAnimationsEnabled } from "@/components/WinUI";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -64,7 +65,8 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme];
+  const colors = useColors();
+  const animations = useAnimationsEnabled();
 
   return (
     <>
@@ -75,7 +77,7 @@ function RootNavigator() {
             contentStyle: {
               backgroundColor: colors.background,
             },
-            animation: "fade",
+            animation: animations ? "fade" : "none",
             animationMatchesGesture: true,
             animationTypeForReplace: "pop",
           }}

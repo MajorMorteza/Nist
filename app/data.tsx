@@ -7,7 +7,7 @@ import {
 } from "@/components/pageParts/SettingsTemplate";
 import { Colors } from "@/constants/Colors";
 import { useDataBackup } from "@/hooks/BackEnd/useDataBackup";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { Fragment, useState } from "react";
 import { Alert, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,7 +26,7 @@ type DataSection = {
 };
 
 export default function DataPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [expandedSection, setExpandedSection] = useState<SectionKey | null>(
     null,

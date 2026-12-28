@@ -6,7 +6,7 @@ import {
   SettingsPageHeader,
 } from "@/components/pageParts/SettingsTemplate";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { Fragment } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,7 +35,7 @@ const sections = [
 ];
 
 export default function PrivacyPolicyPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
 
   return (

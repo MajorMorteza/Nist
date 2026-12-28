@@ -1,3 +1,4 @@
+import { useAnimationsEnabled } from "@/components/WinUI";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import {
   memo,
@@ -175,6 +176,7 @@ export function Select({
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   // مقدار انیمیشن در state نگه داشته می‌شود تا مثل ref در رندر خوانده نشود.
   const [progress] = useState(() => new Animated.Value(0));
+  const animations = useAnimationsEnabled();
 
   const currentValue = value !== undefined ? value : internalValue;
 
@@ -189,13 +191,13 @@ export function Select({
     Keyboard.dismiss();
     Animated.timing(progress, {
       toValue: 0,
-      duration: 180,
+      duration: animations ? 180 : 0,
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start(({ finished }) => {
       if (finished) setIsOpen(false);
     });
-  }, [progress]);
+  }, [progress, animations]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -222,6 +224,10 @@ export function Select({
   useEffect(() => {
     if (!isOpen) return;
 
+    if (!animations) {
+      progress.setValue(1);
+      return;
+    }
     progress.setValue(0);
     Animated.spring(progress, {
       toValue: 1,
@@ -231,7 +237,7 @@ export function Select({
       overshootClamping: true,
       useNativeDriver: true,
     }).start();
-  }, [isOpen, progress]);
+  }, [isOpen, progress, animations]);
 
   const options = useMemo(() => {
     if (customItems.length === 0) return items_array;

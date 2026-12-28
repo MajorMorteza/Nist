@@ -4,7 +4,7 @@ import { Dimensions, StyleSheet, type ViewProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 
 export type MotherProps = ViewProps & {
   lightColor?: string;
@@ -25,7 +25,7 @@ export function Mother({
     { light: lightColor, dark: darkColor },
     "background",
   );
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <SafeAreaView

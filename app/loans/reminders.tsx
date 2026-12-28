@@ -17,7 +17,7 @@ import {
   REMINDER_TIME_LABEL,
 } from "@/hooks/BackEnd/loanReminders/reminderTime";
 import type { Loan } from "@/hooks/DB/actions/getLoans";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { Alert, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
@@ -28,7 +28,7 @@ import { Alert, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
  */
 export default function LoanRemindersPage() {
   const colorScheme = useColorScheme() as "light" | "dark";
-  const colors = Colors[colorScheme];
+  const colors = useColors();
   const { loan: loanParam } = useLocalSearchParams<{ loan: string }>();
 
   const loan = useMemo<Loan | null>(() => {

@@ -1,7 +1,7 @@
 import { Div, Span } from "@/components/Elements";
 import { Colors } from "@/constants/Colors";
 import { ImportanceData } from "@/hooks/DB/reports/useImportanceDistribution";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { StyleSheet } from "react-native";
 
 interface ImportanceDisplayProps {
@@ -13,7 +13,7 @@ function formatNumber(num: number): string {
 }
 
 export function ImportanceDisplay({ data }: ImportanceDisplayProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   if (data.total === 0) {
     return null;

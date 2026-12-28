@@ -15,12 +15,12 @@ import {
   formatAmountInput,
   parseAmountInput,
 } from "@/hooks/BackEnd/formatAmountInput";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { StyleSheet } from "react-native";
 import { TourTarget } from "react-native-interactive-tour";
 
 export default function IncomePage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   const {
     thePriceString,

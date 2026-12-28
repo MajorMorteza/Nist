@@ -11,7 +11,7 @@ import { toPersianDigits } from "@/hooks/BackEnd/loanReminders/reminderTime";
 import { useLoansList } from "@/hooks/BackEnd/Pages/useLoansList";
 import { useShamsiDate } from "@/hooks/BackEnd/useShamsiDate";
 import { Loan } from "@/hooks/DB/actions/getLoans";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
@@ -41,7 +41,7 @@ export default function LoansPage() {
   const [helpVisible, setHelpVisible] = useState(false);
 
   const colorScheme = useColorScheme() as "light" | "dark";
-  const colors = Colors[colorScheme];
+  const colors = useColors();
   const { toJalali } = useShamsiDate();
 
   const handleDeleteLoan = (id: number) => {

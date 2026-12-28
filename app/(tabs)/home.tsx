@@ -3,18 +3,20 @@ import { AcrylicCard, PressableScale, Reveal } from "@/components/WinUI";
 import { Colors } from "@/constants/Colors";
 import { getDbConnection } from "@/hooks/DB/helpers";
 import { getTransactions, type Transaction } from "@/hooks/DB/reports/useTransactions";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { useDataRevision } from "@/hooks/BackEnd/useDataRevision";
+import { useUserName } from "@/hooks/useUserName";
 import { useFocusEffect, router } from "expo-router";
 import moment from "jalali-moment";
 import React, { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Image, ScrollView, StyleSheet, View } from "react-native";
 
 const fa = (n: number) =>
   Math.round(Math.abs(n)).toLocaleString("fa-IR") + " تومان";
 
 export default function Dashboard() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
+  const { name } = useUserName();
   const revision = useDataRevision();
   const [totals, setTotals] = useState({ income: 0, spending: 0, monthIn: 0, monthOut: 0 });
   const [recent, setRecent] = useState<Transaction[]>([]);
@@ -45,19 +47,35 @@ export default function Dashboard() {
     <Mother _Hpadding={18}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <Reveal index={0}>
-          <Span type="subtitle" style={{ color: colors.muted }}>{today}</Span>
-          <Span type="title" style={styles.h1}>سلام مرتضی 👋</Span>
+          <View style={styles.headerRow}>
+            <View style={styles.flex}>
+              <Span type="subtitle" style={{ color: colors.muted }}>{today}</Span>
+              <Span type="title" style={styles.h1}>{name ? `سلام ${name} 👋` : "سلام 👋"}</Span>
+            </View>
+            <View
+              style={[
+                styles.logoFrame,
+                { backgroundColor: colors.infoBackground, borderRadius: Math.min(colors.radiusCard, 22) },
+              ]}
+            >
+              <Image
+                source={require("@/assets/images/logo.png")}
+                style={styles.logo}
+                accessibilityLabel="لوگوی نیست"
+              />
+            </View>
+          </View>
         </Reveal>
 
         <Reveal index={1}>
-          <View style={[styles.balance, { backgroundColor: colors.petrol }]}>
-            <Span style={{ color: "#b9d4ce" }}>موجودی کلی</Span>
+          <View style={[styles.balance, { backgroundColor: colors.petrol, borderRadius: colors.radiusSheet }]}>
+            <Span style={{ color: colors.balanceMuted }}>موجودی کلی</Span>
             <Span type="defaultBold" style={styles.balanceNum}>
               {balance < 0 ? "−" : ""}{fa(balance)}
             </Span>
             <View style={styles.balanceRow}>
-              <Span style={{ color: "#5fd68f" }}>▲ درآمد این ماه: {fa(totals.monthIn)}</Span>
-              <Span style={{ color: "#f2c14e" }}>▼ هزینه این ماه: {fa(totals.monthOut)}</Span>
+              <Span style={{ color: colors.balanceIncome }}>▲ درآمد این ماه: {fa(totals.monthIn)}</Span>
+              <Span style={{ color: colors.balanceExpense }}>▼ هزینه این ماه: {fa(totals.monthOut)}</Span>
             </View>
           </View>
         </Reveal>
@@ -123,7 +141,10 @@ export default function Dashboard() {
 const styles = StyleSheet.create({
   scroll: { direction: "rtl", paddingTop: 8, gap: 14 },
   h1: { fontSize: 28, marginTop: 2 },
-  balance: { borderRadius: 24, padding: 20, gap: 6 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  logoFrame: { width: 64, height: 64, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  logo: { width: 54, height: 54, borderRadius: 16 },
+  balance: { padding: 20, gap: 6 },
   balanceNum: { color: "#ffffff", fontSize: 32, lineHeight: 44 },
   balanceRow: { flexDirection: "row", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
   cardsRow: { flexDirection: "row", gap: 12 },

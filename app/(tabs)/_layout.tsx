@@ -1,7 +1,7 @@
 import { IconSymbol } from "@/components/Elements";
 import { SPRING, useAnimationsEnabled } from "@/components/WinUI";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { Tabs } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -26,7 +26,7 @@ const TABS = [
 /** Floating WinUI pill nav: acrylic bar, spring capsule behind active tab,
  *  (the mustard center add button was removed: it only duplicated the Spending tab). */
 function FloatingTabBar({ state, navigation }: any) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const animations = useAnimationsEnabled();
   const [width, setWidth] = useState(0);

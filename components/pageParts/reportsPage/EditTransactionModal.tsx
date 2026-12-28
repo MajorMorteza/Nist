@@ -20,7 +20,7 @@ import {
 import { Transaction } from "@/hooks/DB/reports/useTransactions";
 import numberToText from "@/hooks/numberToText";
 import { formatAmountInput, normalizeAmountInput } from "@/hooks/BackEnd/formatAmountInput";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import React, { useEffect, useState } from "react";
 import { Modal, StyleSheet, TouchableOpacity, View } from "react-native";
 import { toast } from "sonner-native";
@@ -39,7 +39,7 @@ export default function EditTransactionModal({
   onSave,
 }: EditTransactionModalProps) {
   const { toGregorian, toJalali, nowJalali } = useShamsiDate();
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const [loadingOptions, setLoadingOptions] = useState(false);
 
   // Form states - following the same pattern as useSpendingForm/useIncomeForm

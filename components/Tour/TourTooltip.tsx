@@ -1,6 +1,6 @@
 import { Span } from "@/components/Elements";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import {
   I18nManager,
   Pressable,
@@ -52,7 +52,7 @@ function TooltipArrow({
  * «رد کردن» همیشه در دسترس است.
  */
 export function TourTooltip({ api }: { api: TooltipApi }) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const { width } = useWindowDimensions();
 
   const stepConfig = INTERACTIVE_TOUR_STEPS[api.stepIndex];

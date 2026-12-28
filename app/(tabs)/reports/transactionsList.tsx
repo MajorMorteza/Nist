@@ -10,7 +10,7 @@ import {
 import TransactionItem from "@/components/pageParts/reportsPage/TransactionItem";
 import { Colors } from "@/constants/Colors";
 import { useTransactionsList } from "@/hooks/BackEnd/Pages/useTransactionsList";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
@@ -21,7 +21,7 @@ import {
 
 export default function TransactionsList() {
   const colorScheme = useColorScheme() as "light" | "dark";
-  const colors = Colors[colorScheme];
+  const colors = useColors();
 
   const {
     transactions,

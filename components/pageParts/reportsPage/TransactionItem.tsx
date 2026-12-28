@@ -5,7 +5,7 @@ import { Transaction } from "@/hooks/DB/reports/useTransactions";
 import numberToText from "@/hooks/numberToText";
 import { Alert, StyleSheet, TouchableOpacity } from "react-native";
 import { useState } from "react";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import EditTransactionModal from "./EditTransactionModal";
 
 interface TransactionItemProps {
@@ -19,7 +19,7 @@ export default function TransactionItem({
   onDelete,
   onRefresh,
 }: TransactionItemProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const { toJalali } = useShamsiDate();
 
   const formattedDate = toJalali(transaction.transaction_date);

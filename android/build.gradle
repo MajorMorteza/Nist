@@ -2,7 +2,7 @@
 
 buildscript {
   ext {
-    ndkVersion = "30.0.16248370"
+    ndkVersion = "27.1.12297006"
   }
   repositories {
     google()

@@ -2,7 +2,7 @@
   "expo": {
     "name": "nist",
     "slug": "nist",
-    "version": "0.0.0",
+    "version": "0.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "nist",
@@ -13,10 +13,10 @@
       "bundleIdentifier": "com.nist.app"
     },
     "android": {
-      "versionCode": 1,
+      "versionCode": 4,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#013640"
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#023841"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.nist.app",
@@ -53,6 +53,10 @@
     },
     "extra": {
       "router": {}
+    },
+    "splash": {
+      "image": "./assets/images/icon.png",
+      "backgroundColor": "#023841"
     }
   }
 }

@@ -8,7 +8,7 @@ import {
 import { Colors } from "@/constants/Colors";
 import { useSettledLoans } from "@/hooks/BackEnd/Pages/useSettledLoans";
 import { useShamsiDate } from "@/hooks/BackEnd/useShamsiDate";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { useState } from "react";
 import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
@@ -17,7 +17,7 @@ export default function SettledLoansPage() {
   const [expandedLoan, setExpandedLoan] = useState<number | null>(null);
 
   const colorScheme = useColorScheme() as "light" | "dark";
-  const colors = Colors[colorScheme];
+  const colors = useColors();
   const { toJalali } = useShamsiDate();
 
   const formatAmount = (amount: number) => {
@@ -241,7 +241,7 @@ export default function SettledLoansPage() {
               type="MaterialIcons"
               name="check-circle-outline"
               size={48}
-              color={Colors[colorScheme].tabIconDefault}
+              color={colors.tabIconDefault}
             />
             <Spacer height={10} />
             <Span style={[styles.emptyText, { color: colors.muted }]}>

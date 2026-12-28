@@ -11,12 +11,12 @@ import {
 import { Colors } from "@/constants/Colors";
 import { useLoanForm } from "@/hooks/BackEnd/Pages/useLoanForm";
 import { formatAmountInput, parseAmountInput } from "@/hooks/BackEnd/formatAmountInput";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 
 export default function AddLoanPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   const {
     loan_type,

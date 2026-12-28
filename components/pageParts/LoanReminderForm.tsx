@@ -7,7 +7,7 @@ import {
   WEEKDAY_OPTIONS,
 } from "@/hooks/BackEnd/loanReminders/reminderTime";
 import type { LoanReminderMode } from "@/hooks/DB/actions/loanReminders";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { StyleSheet, TouchableOpacity } from "react-native";
 
 const MODE_ORDER: LoanReminderMode[] = ["monthly", "weekly", "once"];
@@ -20,7 +20,7 @@ type ChipProps = {
 };
 
 function Chip({ label, selected, color, onPress }: ChipProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <TouchableOpacity
@@ -76,7 +76,7 @@ export function LoanReminderForm({
   onSave,
   onCancel,
 }: LoanReminderFormProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <Div

@@ -1,6 +1,6 @@
 import { Colors } from "@/constants/Colors";
 import { getSetting, setSetting } from "@/hooks/DB";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
 import {
   createContext,
@@ -67,7 +67,7 @@ export function useInteractiveTour(): InteractiveTourContextValue {
  * صفحه راهنما هم می‌توان دوباره اجرایش کرد.
  */
 export function InteractiveTourProvider({ children }: { children: ReactNode }) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   const theme = useMemo(
     () => ({

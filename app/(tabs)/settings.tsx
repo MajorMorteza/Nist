@@ -7,12 +7,11 @@ import {
   type SettingsIoniconsName,
 } from "@/components/pageParts/SettingsTemplate";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import Constants from "expo-constants";
 import { router, type Href } from "expo-router";
 import { Fragment } from "react";
-import { ScrollView, StyleSheet, Switch, TouchableOpacity } from "react-native";
-import { setAnimationsEnabled, useAnimationsEnabled } from "@/components/WinUI";
+import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 type SettingsItem = {
   title: string;
@@ -59,9 +58,8 @@ const SETTINGS_ITEMS: SettingsItem[] = [
 ];
 
 export default function SettingsPage() {
-  const animations = useAnimationsEnabled();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme];
+  const colors = useColors();
 
   return (
     <Mother>
@@ -103,25 +101,6 @@ export default function SettingsPage() {
                 {index < SETTINGS_ITEMS.length - 1 && <SettingsCardDivider />}
               </Fragment>
             ))}
-          </SettingsCard>
-
-          <Spacer height={16} />
-          <SettingsCard>
-            <Div style={styles.listItem}>
-              <Div style={styles.itemContent}>
-                <SettingsIconBadge icon="sparkles-outline" />
-                <Span type="defaultSemiBold" style={styles.itemTitle}>
-                  حرکت و انیمیشن
-                </Span>
-              </Div>
-              <Switch
-                value={animations}
-                onValueChange={setAnimationsEnabled}
-                trackColor={{ true: colors.teal, false: colors.divider }}
-                thumbColor="#ffffff"
-                accessibilityLabel="حرکت و انیمیشن"
-              />
-            </Div>
           </SettingsCard>
 
           <Spacer height={20} />

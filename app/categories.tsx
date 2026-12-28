@@ -17,7 +17,7 @@ import {
 import { Colors } from "@/constants/Colors";
 import { useCategoryEditor } from "@/hooks/BackEnd/Pages/useCategoryEditor";
 import { type CategoryItem, type CategoryKind } from "@/hooks/DB";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -67,7 +67,7 @@ function formatCount(count: number): string {
 }
 
 export default function CategoriesPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
 
   const {

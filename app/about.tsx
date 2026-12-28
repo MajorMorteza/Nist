@@ -1,6 +1,6 @@
 import { Div, IconSymbol, Mother, Span } from "@/components/Elements";
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import {
   Image,
   Linking,
@@ -12,7 +12,7 @@ import {
 const contactEmail = "pooyabehravesh@gmail.com";
 
 export default function AboutPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <Mother style={styles.container}>
@@ -66,7 +66,7 @@ export default function AboutPage() {
             بنویس و راحت بفهم پولت کجا رفته.
           </Span>
           <Span style={[styles.body, { color: colors.muted }]}>
-            نیست (nist) نسخهٔ آلفا 0.0.0، بازطراحی WinUI 3 از اپ متن‌باز Para ساختهٔ pooyabe است و با همان لایسنس AGPL-3.0-or-later منتشر می‌شود.
+            نیست (nist) نسخهٔ آلفا 0.0.3، بازطراحی WinUI 3 از اپ متن‌باز Para ساختهٔ pooyabe است و با همان لایسنس AGPL-3.0-or-later منتشر می‌شود.
           </Span>
         </Div>
 

@@ -26,7 +26,7 @@ import {
   toPersianDigits,
 } from "@/hooks/BackEnd/loanReminders/reminderTime";
 import type { LoanReminderWithLoan } from "@/hooks/DB/actions/loanReminders";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
 import { Fragment, useMemo } from "react";
 import { Alert, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
@@ -68,7 +68,7 @@ function groupRemindersByLoan(
 }
 
 export default function RemindersSettingsPage() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const insets = useSafeAreaInsets();
 
   const {

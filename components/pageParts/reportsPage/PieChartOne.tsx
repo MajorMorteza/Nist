@@ -9,7 +9,7 @@ import {
 } from "react-native";
 
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { useState } from "react";
 
@@ -38,7 +38,7 @@ export function PieChartOne({
    * Get the Colors
    *
    */
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
   const theBGColor = useThemeColor({}, "background");
   const theTintColor = useThemeColor({}, "tint");
 

@@ -1,6 +1,5 @@
 import { Div, IconSymbol, Span } from "@/components/Elements";
-import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import type { ComponentProps, ReactNode } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
@@ -23,7 +22,7 @@ export function SettingsPageHeader({
   title,
   subtitle,
 }: SettingsPageHeaderProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <Div style={styles.headerWrapper}>
@@ -51,13 +50,13 @@ type SettingsCardProps = {
  * Framed container card that groups sections or list rows into a single surface.
  */
 export function SettingsCard({ children, style }: SettingsCardProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <Div
       style={[
         styles.motherCard,
-        { backgroundColor: colors.card, borderColor: colors.divider },
+        { backgroundColor: colors.card, borderColor: colors.divider, borderRadius: colors.radiusCard },
         style,
       ]}
     >
@@ -70,7 +69,7 @@ export function SettingsCard({ children, style }: SettingsCardProps) {
  * Horizontal divider separating rows or sections inside a SettingsCard.
  */
 export function SettingsCardDivider({ inset = 18 }: { inset?: number }) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <Div
@@ -98,13 +97,13 @@ export function SettingsIconBadge({
   color,
   backgroundColor,
 }: SettingsIconBadgeProps) {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   return (
     <Div
       style={[
         styles.iconBadge,
-        { backgroundColor: backgroundColor ?? colors.infoBackground },
+        { backgroundColor: backgroundColor ?? colors.infoBackground, borderRadius: Math.min(colors.radiusControl, 19) },
       ]}
     >
       <IconSymbol
@@ -137,7 +136,6 @@ const styles = StyleSheet.create({
   },
   motherCard: {
     width: "100%",
-    borderRadius: 20,
     borderWidth: 1,
     overflow: "hidden",
   },
@@ -147,7 +145,6 @@ const styles = StyleSheet.create({
   iconBadge: {
     width: 38,
     height: 38,
-    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -17,12 +17,12 @@ import {
 } from "@/hooks/BackEnd/formatAmountInput";
 
 import { Colors } from "@/constants/Colors";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { StyleSheet } from "react-native";
 import { TourTarget } from "react-native-interactive-tour";
 
 export default function HomeScreen() {
-  const colors = Colors[useColorScheme()];
+  const colors = useColors();
 
   // Load BackEnd
   const {

@@ -16,7 +16,7 @@ export default function Index() {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
         <Image
-          source={require("@/assets/images/logo.png")}
+          source={require("@/assets/images/icon.png")}
           style={styles.logo}
           accessibilityLabel="لوگوی نیست"
         />

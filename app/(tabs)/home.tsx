@@ -59,10 +59,11 @@ export default function Dashboard() {
               ]}
             >
               <Image
-                source={require("@/assets/images/logo.png")}
+                source={require("@/assets/images/icon.png")}
                 style={styles.logo}
                 accessibilityLabel="لوگوی نیست"
               />
+              <Span type="defaultBold" style={[styles.logoName, { color: colors.text }]} maxFontSizeMultiplier={1.2}>nist</Span>
             </View>
           </View>
         </Reveal>
@@ -108,7 +109,7 @@ export default function Dashboard() {
           <Reveal index={5}>
             <AcrylicCard>
               <Span style={{ color: colors.muted }}>
-                هنوز تراکنشی ثبت نشده. با دکمهٔ + وسط ناوبری اولین هزینه یا درآمدت رو ثبت کن.
+                هنوز تراکنشی ثبت نشده. از بخش هزینه یا درآمد، اولین تراکنشت رو ثبت کن.
               </Span>
             </AcrylicCard>
           </Reveal>
@@ -142,7 +143,8 @@ const styles = StyleSheet.create({
   scroll: { direction: "rtl", paddingTop: 8, gap: 14 },
   h1: { fontSize: 28, marginTop: 2 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  logoFrame: { width: 64, height: 64, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  logoFrame: { width: 64, alignItems: "center", justifyContent: "center", overflow: "hidden", paddingVertical: 6, gap: 2 },
+  logoName: { fontSize: 13, lineHeight: 16 },
   logo: { width: 54, height: 54, borderRadius: 16 },
   balance: { padding: 20, gap: 6 },
   balanceNum: { color: "#ffffff", fontSize: 32, lineHeight: 44 },

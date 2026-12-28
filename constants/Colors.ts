@@ -28,7 +28,7 @@ export interface PaletteSpec {
 
 export const PALETTES: PaletteSpec[] = [
   {
-    id: "morteza", nameFa: "سبز سیدی و شاموتی",
+    id: "morteza", nameFa: "فیروزه‌ای و خردلی",
     swatch: ["#0e5a4d", "#0a3a4d", "#d9a441"],
     deep: "#062a38", surface: "#0a3a4d", surfaceLight: "#10506b",
     primary: "#0e5a4d", primaryBright: "#12a594", primaryGlow: "#17c3a5",
@@ -36,7 +36,7 @@ export const PALETTES: PaletteSpec[] = [
     lightBg: "#eff6f3", lightSurface: "#dceee8", lightInk: "#07303c",
   },
   {
-    id: "midnight_violet", nameFa: "بنفش نیمه‌شب",
+    id: "midnight_violet", nameFa: "بنفش تیره و یاسی",
     swatch: ["#3b1d6e", "#14102e", "#c084fc"],
     deep: "#120e2a", surface: "#1d1745", surfaceLight: "#2a2160",
     primary: "#4c2a8f", primaryBright: "#7c4ddb", primaryGlow: "#a78bfa",
@@ -44,7 +44,7 @@ export const PALETTES: PaletteSpec[] = [
     lightBg: "#f3effc", lightSurface: "#e4dbf8", lightInk: "#221345",
   },
   {
-    id: "sunset_coral", nameFa: "غروب مرجانی",
+    id: "sunset_coral", nameFa: "قرمز مرجانی و نارنجی",
     swatch: ["#8f2d3f", "#2a0e18", "#ff8a5c"],
     deep: "#260d16", surface: "#3d1420", surfaceLight: "#571e2d",
     primary: "#8f2d3f", primaryBright: "#d6455b", primaryGlow: "#ff7a6b",
@@ -52,7 +52,7 @@ export const PALETTES: PaletteSpec[] = [
     lightBg: "#fff2ec", lightSurface: "#fbe0d2", lightInk: "#40101c",
   },
   {
-    id: "emerald_night", nameFa: "شب زمردی",
+    id: "emerald_night", nameFa: "زمردی و لیمویی",
     swatch: ["#065f46", "#04150f", "#34d399"],
     deep: "#04150f", surface: "#07271b", surfaceLight: "#0b3d2a",
     primary: "#065f46", primaryBright: "#059669", primaryGlow: "#34d399",
@@ -68,7 +68,7 @@ export const PALETTES: PaletteSpec[] = [
     lightBg: "#f4f2ec", lightSurface: "#e7e2d4", lightInk: "#1c1b17",
   },
   {
-    id: "ocean_blue", nameFa: "آبی اقیانوسی",
+    id: "ocean_blue", nameFa: "آبی اقیانوسی و فیروزه‌ای",
     swatch: ["#075985", "#041e33", "#38bdf8"],
     deep: "#041e33", surface: "#07304f", surfaceLight: "#0b4470",
     primary: "#075985", primaryBright: "#0284c7", primaryGlow: "#38bdf8",
@@ -76,7 +76,7 @@ export const PALETTES: PaletteSpec[] = [
     lightBg: "#edf6fd", lightSurface: "#d6eaf9", lightInk: "#062a44",
   },
   {
-    id: "rose_noir", nameFa: "رز نوآر",
+    id: "rose_noir", nameFa: "رز تیره و طلایی",
     swatch: ["#831843", "#1c0a14", "#f472b6"],
     deep: "#1c0a14", surface: "#2e1122", surfaceLight: "#451a33",
     primary: "#831843", primaryBright: "#be185d", primaryGlow: "#f472b6",

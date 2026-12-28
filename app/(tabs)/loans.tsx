@@ -13,6 +13,7 @@ import { useShamsiDate } from "@/hooks/BackEnd/useShamsiDate";
 import { Loan } from "@/hooks/DB/actions/getLoans";
 import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState } from "react";
 import {
   Alert,
@@ -42,6 +43,7 @@ export default function LoansPage() {
 
   const colorScheme = useColorScheme() as "light" | "dark";
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { toJalali } = useShamsiDate();
 
   const handleDeleteLoan = (id: number) => {
@@ -424,7 +426,7 @@ export default function LoansPage() {
         accessibilityRole="button"
         accessibilityLabel="افزودن وام جدید"
         onPress={() => router.navigate("/loans/add")}
-        style={[styles.addLoanButton, { backgroundColor: colors.theGreen }]}
+        style={[styles.addLoanButton, { backgroundColor: colors.theGreen, bottom: Math.max(insets.bottom, 10) + 82 }]}
       >
         <IconSymbol type="Ionicons" name="add" size={30} color="#FFFFFF" />
       </TouchableOpacity>

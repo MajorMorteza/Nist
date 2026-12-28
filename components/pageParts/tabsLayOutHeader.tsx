@@ -32,7 +32,7 @@ export function TabsHeader() {
         }}
       >
         <Image
-          source={require("@/assets/images/logo.png")}
+          source={require("@/assets/images/icon.png")}
           alt="nist"
           style={{
             width: 50,

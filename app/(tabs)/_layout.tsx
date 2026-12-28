@@ -42,7 +42,7 @@ function FloatingTabBar({ state, navigation }: any) {
   }, [state.index, slot, animations]);
   const capsule = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }],
-    width: Math.max(slot - 8, 0),
+    width: Math.max(slot - 4, 0),
   }));
 
   return (
@@ -71,9 +71,9 @@ function FloatingTabBar({ state, navigation }: any) {
               }}
             >
               <TourTarget id={`tab.${tab.name}`}>
-                <IconSymbol type="Ionicons" name={focused ? tab.icon : tab.outline} size={21} color={focused ? colors.tabIconSelected : colors.tabIconDefault} />
+                <IconSymbol type="Ionicons" name={focused ? tab.icon : tab.outline} size={20} color={focused ? colors.tabIconSelected : colors.tabIconDefault} />
               </TourTarget>
-              <Text style={[styles.label, { color: focused ? colors.tabIconSelected : colors.tabIconDefault }]} numberOfLines={1}>
+              <Text style={[styles.label, { color: focused ? colors.tabIconSelected : colors.tabIconDefault }]} numberOfLines={1} maxFontSizeMultiplier={1.15} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {tab.title}
               </Text>
             </Pressable>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     elevation: 14, shadowColor: "#000", shadowOpacity: 0.28,
     shadowOffset: { width: 0, height: 6 }, shadowRadius: 16,
   },
-  capsule: { position: "absolute", left: 12, top: 7, bottom: 7, borderRadius: 999 },
+  capsule: { position: "absolute", left: 10, top: 6, bottom: 6, borderRadius: 999 },
   item: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2, height: "100%" },
-  label: { fontFamily: "VazirMedium", fontSize: 10 },
+  label: { fontFamily: "VazirMedium", fontSize: 9.5, paddingHorizontal: 1 },
 });

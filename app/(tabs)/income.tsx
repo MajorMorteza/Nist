@@ -9,6 +9,7 @@ import {
   Spacer,
   Span,
 } from "@/components/Elements";
+import { AiHeaderButton } from "@/components/AiButton";
 import { Colors } from "@/constants/Colors";
 import { useIncomeForm } from "@/hooks/BackEnd/Pages/useIncomeForm";
 import {
@@ -61,6 +62,7 @@ export default function IncomePage() {
           <Span type="title" style={styles.pageTitle}>
             ایول پول اومده :)
           </Span>
+          <AiHeaderButton />
         </Div>
 
         <Spacer height={50} />

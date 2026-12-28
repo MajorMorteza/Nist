@@ -1,3 +1,4 @@
+import { AiHeaderButton } from "@/components/AiButton";
 import { Div, IconSymbol, Span } from "@/components/Elements";
 import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import type { ComponentProps, ReactNode } from "react";
@@ -12,6 +13,7 @@ type SettingsPageHeaderProps = {
   icon: SettingsIoniconsName;
   title: string;
   subtitle?: string;
+  showAiButton?: boolean;
 };
 
 /**
@@ -21,6 +23,7 @@ export function SettingsPageHeader({
   icon,
   title,
   subtitle,
+  showAiButton = true,
 }: SettingsPageHeaderProps) {
   const colors = useColors();
 
@@ -31,6 +34,7 @@ export function SettingsPageHeader({
         <Span type="title" style={styles.pageTitle}>
           {title}
         </Span>
+        {showAiButton ? <AiHeaderButton /> : null}
       </Div>
       {subtitle ? (
         <Span style={[styles.subtitle, { color: colors.muted }]}>
@@ -128,6 +132,7 @@ const styles = StyleSheet.create({
   pageTitle: {
     fontSize: 24,
     flexShrink: 1,
+    flex: 1,
   },
   subtitle: {
     fontSize: 13,

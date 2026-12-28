@@ -26,6 +26,11 @@ const SETTINGS_ITEMS: SettingsItem[] = [
     icon: "color-palette-outline",
   },
   {
+    title: "دستیار هوش مصنوعی",
+    route: "/ai-settings",
+    icon: "sparkles-outline",
+  },
+  {
     title: "دسته‌بندی‌ها",
     route: "/categories",
     icon: "pricetags-outline",

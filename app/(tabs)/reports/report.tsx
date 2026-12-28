@@ -18,6 +18,7 @@ import { useMemo } from "react";
 import { useReportData } from "@/hooks/BackEnd/Pages/useReportData";
 import { type RangeType } from "@/hooks/BackEnd/useDateRange";
 
+import { AiHeaderButton } from "@/components/AiButton";
 import { Colors } from "@/constants/Colors";
 import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 
@@ -87,6 +88,7 @@ export default function ReportPage() {
             </Span>
           </Div>
 
+          <AiHeaderButton />
           {/* Transactions list button */}
           <TouchableOpacity
             onPress={() => router.navigate("/reports/transactionsList")}

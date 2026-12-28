@@ -16,6 +16,7 @@ import {
   parseAmountInput,
 } from "@/hooks/BackEnd/formatAmountInput";
 
+import { AiHeaderButton } from "@/components/AiButton";
 import { Colors } from "@/constants/Colors";
 import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { StyleSheet } from "react-native";
@@ -63,6 +64,7 @@ export default function HomeScreen() {
           <Span type="title" style={styles.pageTitle}>
             پول پرید؟
           </Span>
+          <AiHeaderButton />
         </Div>
         <Spacer height={50} />
         <TourTarget id="spending.amount" style={styles.tourTarget}>

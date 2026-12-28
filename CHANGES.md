@@ -1,5 +1,12 @@
 # Changes
 
+## nist 0.0.5 (7 Dey 1405)
+
+- AI assistant with the user's own provider key (Gemini/OpenAI/OpenRouter/Meta/custom), adapted from Vibe Player's protocol with prompt caching; key encrypted on-device with Android Keystore, never in plain text or logs
+- Bold «دستیار هوشمند» button on Home under the balance card; small AI icon in the header of the other pages
+- Chat: natural-language Persian transaction entry with preview and explicit confirm/cancel before anything is recorded; financial analysis only from a local aggregate summary, sent only with the user's consent setting (ask/always/never)
+- Settings → «دستیار هوش مصنوعی»: provider, model, base URL, key save/test/delete, free Gemini key guide, privacy explanation
+
 ## nist 0.0.3 (7 Dey 1405)
 
 - Welcome name-entry screen on first run (and after updating when no name is saved): empty-wallet logo, «سلام! اسمت چیه؟», name input, «شروع کنیم»; name stored locally in app_settings (`user_name`)

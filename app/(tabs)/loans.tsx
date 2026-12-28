@@ -6,6 +6,7 @@ import {
   Spacer,
   Span,
 } from "@/components/Elements";
+import { AiHeaderButton } from "@/components/AiButton";
 import { Colors } from "@/constants/Colors";
 import { toPersianDigits } from "@/hooks/BackEnd/loanReminders/reminderTime";
 import { useLoansList } from "@/hooks/BackEnd/Pages/useLoansList";
@@ -111,6 +112,7 @@ export default function LoansPage() {
             بده‌بستون
           </Span>
         </Div>
+        <AiHeaderButton />
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="راهنمای صفحه وام و طلب"

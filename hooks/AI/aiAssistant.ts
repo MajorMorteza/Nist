@@ -1,0 +1,462 @@
+import { NativeModules } from "react-native";
+import moment from "jalali-moment";
+
+import { getSetting } from "@/hooks/DB/actions/getSetting";
+import { setSetting } from "@/hooks/DB/actions/setSetting";
+import { getDbConnection } from "@/hooks/DB/helpers";
+
+/**
+ * nist AI assistant (0.0.5), adapted from Vibe Player's assistant protocol.
+ * The user's own provider key is stored only through the native
+ * AiKeyStore module (Android Keystore AES-GCM); it is never written to
+ * app_settings, logs, or plain text. Non-secret choices (provider, model,
+ * base URL, summary-consent mode) live in app_settings.
+ */
+
+export type AiProviderId = "gemini" | "openai" | "openrouter" | "meta" | "custom";
+export type SummaryConsent = "ask" | "always" | "never";
+
+export interface AiProvider {
+  id: AiProviderId;
+  title: string;
+  defaultModel: string;
+  defaultBaseUrl: string;
+  hintFa: string;
+}
+
+export const AI_PROVIDERS: AiProvider[] = [
+  {
+    id: "gemini",
+    title: "Google Gemini",
+    defaultModel: "gemini-2.5-flash",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    hintFa: "کلید رایگان از aistudio.google.com/apikey بگیر.",
+  },
+  {
+    id: "openai",
+    title: "OpenAI",
+    defaultModel: "gpt-4o-mini",
+    defaultBaseUrl: "https://api.openai.com/v1",
+    hintFa: "مدل ارزان پیش‌فرض gpt-4o-mini است.",
+  },
+  {
+    id: "openrouter",
+    title: "OpenRouter",
+    defaultModel: "google/gemini-2.5-flash",
+    defaultBaseUrl: "https://openrouter.ai/api/v1",
+    hintFa: "به مدل‌های زیادی با یک کلید دسترسی می‌دهد.",
+  },
+  {
+    id: "meta",
+    title: "Meta (Muse)",
+    defaultModel: "muse-spark-1.3",
+    defaultBaseUrl: "https://api.meta.ai/v1",
+    hintFa: "مدل Muse Spark از Meta Model API.",
+  },
+  {
+    id: "custom",
+    title: "سرویس سفارشی",
+    defaultModel: "",
+    defaultBaseUrl: "",
+    hintFa: "هر سرویس سازگار با OpenAI؛ آدرس پایه و مدل را خودت وارد کن.",
+  },
+];
+
+export const providerById = (id: string | null | undefined): AiProvider =>
+  AI_PROVIDERS.find((p) => p.id === id) ?? AI_PROVIDERS[0];
+
+export interface AiSettings {
+  provider: AiProviderId;
+  model: string;
+  baseUrl: string;
+  summaryConsent: SummaryConsent;
+}
+
+const K = {
+  provider: "ai_provider",
+  model: "ai_model",
+  baseUrl: "ai_base_url",
+  consent: "ai_summary_consent",
+};
+
+export async function loadAiSettings(): Promise<AiSettings> {
+  const [provider, model, baseUrl, consent] = await Promise.all([
+    getSetting(K.provider),
+    getSetting(K.model),
+    getSetting(K.baseUrl),
+    getSetting(K.consent),
+  ]);
+  const p = providerById(provider);
+  return {
+    provider: p.id,
+    model: model || p.defaultModel,
+    baseUrl: baseUrl || p.defaultBaseUrl,
+    summaryConsent:
+      consent === "always" || consent === "never" ? consent : "ask",
+  };
+}
+
+export async function saveAiSettings(s: AiSettings): Promise<void> {
+  await Promise.all([
+    setSetting(K.provider, s.provider),
+    setSetting(K.model, s.model.trim()),
+    setSetting(K.baseUrl, s.baseUrl.trim()),
+    setSetting(K.consent, s.summaryConsent),
+  ]);
+}
+
+// ---- native encrypted key store ----
+type AiKeyStoreNative = {
+  setKey(provider: string, value: string): Promise<boolean>;
+  getKey(provider: string): Promise<string | null>;
+  hasKey(provider: string): Promise<boolean>;
+  deleteKey(provider: string): Promise<boolean>;
+};
+const nativeStore = NativeModules.AiKeyStore as AiKeyStoreNative | undefined;
+
+export const aiKeyStoreAvailable = () => !!nativeStore;
+export async function setAiKey(provider: AiProviderId, key: string) {
+  if (!nativeStore) throw new Error("ذخیره‌ساز امن روی این دستگاه در دسترس نیست.");
+  await nativeStore.setKey(provider, key.trim());
+}
+export async function getAiKey(provider: AiProviderId): Promise<string | null> {
+  if (!nativeStore) return null;
+  try {
+    return await nativeStore.getKey(provider);
+  } catch {
+    return null;
+  }
+}
+export async function hasAiKey(provider: AiProviderId): Promise<boolean> {
+  if (!nativeStore) return false;
+  try {
+    return await nativeStore.hasKey(provider);
+  } catch {
+    return false;
+  }
+}
+export async function deleteAiKey(provider: AiProviderId) {
+  if (nativeStore) await nativeStore.deleteKey(provider);
+}
+
+// ---- protocol (prompt caching: fixed prefix first, variable last) ----
+export interface AiMessage {
+  role: "system" | "user" | "assistant";
+  text: string;
+}
+
+const PROMPT_CACHE_KEY = "nist-assistant-v1";
+
+export const AI_SYSTEM_PROMPT =
+  "تو دستیار هوش مصنوعی داخل nist هستی، یک برنامهٔ مدیریت مالی شخصی فارسی و راست‌به‌چپ (فورک Para). " +
+  "به فارسی، کوتاه و روشن جواب بده. قابلیت‌های برنامه: ثبت درآمد و هزینه و بده‌بستون، گزارش‌ها، " +
+  "دسته‌بندی‌ها، یادآورها، پشتیبان‌گیری، سه سبک WinUI 3 و Pixel UI و Liquid Glass، هفت پالت رنگی. " +
+  "اگر کاربر خواست تراکنشی ثبت شود، فقط یک JSON معتبر برگردان با این شکل: " +
+  '{"action":"transaction","type":"spending"|"income","amount":عدد تومان,"category":"دسته‌بندی فارسی","destination":"مقصد درآمد یا خالی","date":"YYYY-MM-DD یا خالی","note":"توضیح کوتاه"} ' +
+  "و هیچ متن دیگری ننویس. مبلغ را به تومان عدد صحیح بده (ریال را تقسیم بر ۱۰ کن). " +
+  "در غیر این صورت پاسخ متنی معمولی بده. اگر خلاصهٔ مالی کاربر در پیام آمد، فقط بر اساس همان عددها تحلیل کن و عددی از خودت نساز. " +
+  "لینک یا آدرس اینترنتی ننویس.";
+
+function endpoint(s: AiSettings): string {
+  const base = (s.baseUrl || providerById(s.provider).defaultBaseUrl)
+    .trim()
+    .replace(/\/+$/, "");
+  return s.provider === "gemini"
+    ? `${base}/models/${s.model}:generateContent`
+    : `${base}/chat/completions`;
+}
+
+function requestBody(s: AiSettings, messages: AiMessage[], useCache: boolean) {
+  const ordered = [
+    ...messages.filter((m) => m.role === "system"),
+    ...messages.filter((m) => m.role !== "system"),
+  ];
+  if (s.provider === "gemini") {
+    const system = ordered
+      .filter((m) => m.role === "system")
+      .map((m) => m.text)
+      .join("\n");
+    return {
+      ...(system
+        ? { systemInstruction: { parts: [{ text: system }] } }
+        : {}),
+      contents: ordered
+        .filter((m) => m.role !== "system")
+        .map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.text }],
+        })),
+    };
+  }
+  return {
+    model: s.model,
+    messages: ordered.map((m) =>
+      useCache && s.provider === "openrouter" && m.role === "system"
+        ? {
+            role: "system",
+            content: [
+              {
+                type: "text",
+                text: m.text,
+                cache_control: { type: "ephemeral" },
+              },
+            ],
+          }
+        : { role: m.role, content: m.text },
+    ),
+    ...(useCache && s.provider === "openai"
+      ? { prompt_cache_key: PROMPT_CACHE_KEY }
+      : {}),
+  };
+}
+
+function extractText(provider: AiProviderId, json: any): string {
+  if (provider === "gemini") {
+    const parts = json?.candidates?.[0]?.content?.parts ?? [];
+    return parts.map((p: any) => p?.text ?? "").join("").trim();
+  }
+  const content = json?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content))
+    return content.map((c: any) => c?.text ?? "").join("").trim();
+  return "";
+}
+
+export class AiError extends Error {}
+
+function friendlyError(status: number, detail: string): string {
+  if (status === 401 || status === 403)
+    return "کلید API پذیرفته نشد؛ کلید و ارائه‌دهنده را در تنظیمات دستیار بررسی کن.";
+  if (status === 404)
+    return "مدل یا آدرس سرویس پیدا نشد؛ نام مدل و آدرس پایه را بررسی کن.";
+  if (status === 429)
+    return "سهمیه یا محدودیت نرخ ارائه‌دهنده تمام شده؛ کمی صبر کن یا مدل سبک‌تری انتخاب کن.";
+  if (status === 400 && /cache/i.test(detail))
+    return "سرویس فیلد کش پرامپت را رد کرد.";
+  if (status >= 500)
+    return "سرور ارائه‌دهنده موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.";
+  return `ارائه‌دهنده خطا داد (کد ${status}). تنظیمات دستیار را بررسی کن.`;
+}
+
+async function callProvider(
+  s: AiSettings,
+  key: string,
+  messages: AiMessage[],
+  useCache: boolean,
+): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (s.provider === "gemini") headers["x-goog-api-key"] = key;
+    else headers.Authorization = `Bearer ${key}`;
+    if (s.provider === "openrouter") {
+      headers["HTTP-Referer"] = "https://github.com/MajorMorteza/Nist";
+      headers["X-Title"] = "nist";
+    }
+    const res = await fetch(endpoint(s), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(requestBody(s, messages, useCache)),
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      if (useCache && res.status === 400 && /cache/i.test(text)) {
+        return callProvider(s, key, messages, false);
+      }
+      throw new AiError(friendlyError(res.status, text));
+    }
+    let json: any;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new AiError("پاسخ ارائه‌دهنده خوانا نبود؛ دوباره تلاش کن.");
+    }
+    const out = extractText(s.provider, json);
+    if (!out) throw new AiError("ارائه‌دهنده پاسخ خالی برگرداند؛ دوباره تلاش کن.");
+    return out;
+  } catch (e: any) {
+    if (e instanceof AiError) throw e;
+    if (e?.name === "AbortError")
+      throw new AiError("پاسخ ارائه‌دهنده خیلی طول کشید؛ اتصال اینترنت را بررسی کن.");
+    throw new AiError("اتصال به ارائه‌دهنده برقرار نشد؛ اینترنت را بررسی کن.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function askAssistant(
+  history: AiMessage[],
+  userText: string,
+): Promise<string> {
+  const s = await loadAiSettings();
+  if (!s.model.trim())
+    throw new AiError("مدل انتخاب نشده؛ در تنظیمات دستیار مدل را وارد کن.");
+  if (s.provider === "custom" && !s.baseUrl.trim())
+    throw new AiError("آدرس پایهٔ سرویس سفارشی وارد نشده است.");
+  const key = await getAiKey(s.provider);
+  if (!key)
+    throw new AiError(
+      "کلید API ذخیره نشده؛ از تنظیمات ← دستیار هوش مصنوعی کلیدت را وارد کن.",
+    );
+  return callProvider(
+    s,
+    key,
+    [
+      { role: "system", text: AI_SYSTEM_PROMPT },
+      ...history.slice(-12),
+      { role: "user", text: userText },
+    ],
+    true,
+  );
+}
+
+export async function testAssistantConnection(
+  s: AiSettings,
+  keyOverride?: string,
+): Promise<void> {
+  const key = keyOverride?.trim() || (await getAiKey(s.provider));
+  if (!key) throw new AiError("اول کلید API را وارد کن.");
+  if (!s.model.trim()) throw new AiError("نام مدل را وارد کن.");
+  if (s.provider === "custom" && !s.baseUrl.trim())
+    throw new AiError("آدرس پایهٔ سرویس سفارشی را وارد کن.");
+  await callProvider(
+    s,
+    key,
+    [
+      { role: "system", text: AI_SYSTEM_PROMPT },
+      { role: "user", text: "فقط بگو: آماده‌ام" },
+    ],
+    true,
+  );
+}
+
+// ---- transaction proposal parsing ----
+export interface TransactionProposal {
+  type: "spending" | "income";
+  amount: number; // Toman
+  category: string;
+  destination?: string;
+  date: string; // YYYY-MM-DD
+  note?: string;
+}
+
+const faDigits = (t: string) =>
+  t
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+
+export function parseModelProposal(text: string): TransactionProposal | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const j = JSON.parse(text.slice(start, end + 1));
+    if (j.action !== "transaction") return null;
+    const amount = Math.round(Number(j.amount));
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+    const type = j.type === "income" ? "income" : "spending";
+    const date =
+      typeof j.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(j.date)
+        ? j.date
+        : moment().format("YYYY-MM-DD");
+    return {
+      type,
+      amount,
+      category: String(j.category || (type === "income" ? "درآمد" : "هزینه")).slice(0, 60),
+      destination: j.destination ? String(j.destination).slice(0, 60) : undefined,
+      date,
+      note: j.note ? String(j.note).slice(0, 120) : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Local fallback parser for clear Persian amounts, e.g. «۵۰ هزار تومن ناهار». */
+export function parseLocalProposal(raw: string): TransactionProposal | null {
+  const t = faDigits(raw).replace(/[,٬]/g, "");
+  const m = t.match(
+    /(\d+(?:\.\d+)?)\s*(میلیارد|میلیون|هزار)?\s*(تومان|تومن|ریال)?/,
+  );
+  if (!m) return null;
+  let amount = parseFloat(m[1]);
+  if (m[2] === "هزار") amount *= 1_000;
+  if (m[2] === "میلیون") amount *= 1_000_000;
+  if (m[2] === "میلیارد") amount *= 1_000_000_000;
+  if (m[3] === "ریال") amount /= 10;
+  amount = Math.round(amount);
+  if (!amount || amount <= 0) return null;
+
+  const incomeWords = /(حقوق|درآمد|گرفتم|واریز|دریافت|فروختم|پول اومد|پول آمد)/;
+  const type = incomeWords.test(raw) ? "income" : "spending";
+  const cleaned = raw
+    .replace(m[0], " ")
+    .replace(/(تومان|تومن|ریال|هزار|میلیون|میلیارد|خرج کردم|خریدم|دادم|پرداخت کردم|گرفتم|ثبت کن|اضافه کن|هزینه|درآمد)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return {
+    type,
+    amount,
+    category: (cleaned || (type === "income" ? "درآمد" : "هزینه")).slice(0, 60),
+    date: moment().format("YYYY-MM-DD"),
+  };
+}
+
+export const looksLikeTransaction = (t: string) =>
+  /(\d|[۰-۹])/.test(t) &&
+  /(تومان|تومن|ریال|هزار|میلیون|خرج|خرید|حقوق|درآمد|گرفتم|دادم|پرداخت|واریز)/.test(t);
+
+export const looksLikeAnalysis = (t: string) =>
+  /(تحلیل|گزارش|چقدر خرج|کجا.*خرج|موجودی|پس‌انداز|پس انداز|بدهکار|بده‌بستون|روند|این ماه|ماه گذشته|خلاصه)/.test(
+    t,
+  );
+
+// ---- local financial summary (aggregate only, no loan names) ----
+export async function buildFinancialSummary(): Promise<string> {
+  const db = await getDbConnection();
+  const start = moment()
+    .locale("fa")
+    .startOf("jMonth")
+    .locale("en")
+    .format("YYYY-MM-DD");
+  const one = async (sql: string, p: any[] = []) =>
+    (await db.getFirstAsync<{ t: number | null }>(sql, p))?.t ?? 0;
+  const [income, spending, monthIn, monthOut, receivable, payable] =
+    await Promise.all([
+      one("SELECT SUM(amount) t FROM incomes"),
+      one("SELECT SUM(amount) t FROM spendings"),
+      one("SELECT SUM(amount) t FROM incomes WHERE DATE(transaction_date) >= ?", [start]),
+      one("SELECT SUM(amount) t FROM spendings WHERE DATE(transaction_date) >= ?", [start]),
+      one(
+        "SELECT SUM(amount - COALESCE(paid_amount,0)) t FROM loans WHERE type='receivable' AND COALESCE(is_settled,0)=0",
+      ),
+      one(
+        "SELECT SUM(amount - COALESCE(paid_amount,0)) t FROM loans WHERE type='payable' AND COALESCE(is_settled,0)=0",
+      ),
+    ]);
+  const top = await db.getAllAsync<{ title: string; t: number }>(
+    `SELECT si.title AS title, SUM(s.amount) AS t
+     FROM spendings s JOIN spending_items si ON si.id = s.item_id
+     WHERE DATE(s.transaction_date) >= ?
+     GROUP BY si.title ORDER BY t DESC LIMIT 5`,
+    [start],
+  );
+  const fa = (n: number) => Math.round(n).toLocaleString("fa-IR");
+  const lines = [
+    `موجودی کلی: ${fa(income - spending)} تومان`,
+    `درآمد این ماه شمسی: ${fa(monthIn)} تومان`,
+    `هزینهٔ این ماه شمسی: ${fa(monthOut)} تومان`,
+    `طلب تسویه‌نشده: ${fa(receivable)} تومان`,
+    `بدهی تسویه‌نشده: ${fa(payable)} تومان`,
+  ];
+  if (top.length)
+    lines.push(
+      "دسته‌های پرهزینهٔ این ماه: " +
+        top.map((r) => `${r.title} ${fa(r.t)} تومان`).join("، "),
+    );
+  return lines.join("\n");
+}

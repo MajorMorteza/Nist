@@ -1,0 +1,470 @@
+import { IconSymbol, Mother, Span } from "@/components/Elements";
+import { AcrylicCard, PressableScale, Reveal } from "@/components/WinUI";
+import {
+  askAssistant,
+  buildFinancialSummary,
+  hasAiKey,
+  loadAiSettings,
+  looksLikeAnalysis,
+  looksLikeTransaction,
+  parseLocalProposal,
+  parseModelProposal,
+  type AiMessage,
+  type TransactionProposal,
+} from "@/hooks/AI/aiAssistant";
+import { bumpDataRevision } from "@/hooks/BackEnd/useDataRevision";
+import { addIncome } from "@/hooks/DB/actions/addIncome";
+import { addSpending } from "@/hooks/DB/actions/addSpending";
+import { useColors } from "@/hooks/useColorScheme";
+import { router } from "expo-router";
+import moment from "jalali-moment";
+import { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+type ChatItem =
+  | { kind: "msg"; id: number; role: "user" | "assistant"; text: string }
+  | { kind: "proposal"; id: number; proposal: TransactionProposal; done?: string }
+  | { kind: "consent"; id: number; question: string; summary: string; done?: string };
+
+const CHIPS = [
+  "۵۰ هزار تومن ناهار",
+  "این ماه کجا بیشتر خرج کردم؟",
+  "برای پس‌انداز چه پیشنهادی داری؟",
+];
+
+const faAmount = (n: number) => Math.round(n).toLocaleString("fa-IR") + " تومان";
+
+export default function AiChatPage() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [items, setItems] = useState<ChatItem[]>([
+    {
+      kind: "msg",
+      id: 1,
+      role: "assistant",
+      text: "سلام! می‌تونی خرج یا درآمدت رو با زبان خودت بگی تا قبل از ثبت، پیش‌نمایشش رو نشونت بدم؛ یا دربارهٔ خرج‌هات بپرسی.",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [keyReady, setKeyReady] = useState<boolean | null>(null);
+  const idRef = useRef(2);
+  const scrollRef = useRef<ScrollView>(null);
+  const nextId = () => idRef.current++;
+
+  useEffect(() => {
+    loadAiSettings()
+      .then((s) => hasAiKey(s.provider))
+      .then(setKeyReady)
+      .catch(() => setKeyReady(false));
+  }, []);
+
+  const push = (item: ChatItem) =>
+    setItems((prev) => {
+      const next = [...prev, item];
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+      return next;
+    });
+
+  const history = (): AiMessage[] =>
+    items
+      .filter((i): i is Extract<ChatItem, { kind: "msg" }> => i.kind === "msg")
+      .map((i) => ({ role: i.role, text: i.text }));
+
+  async function runAsk(question: string, summary?: string) {
+    setBusy(true);
+    try {
+      const text = summary
+        ? `${question}\n\nخلاصهٔ مالی من (فقط بر اساس همین عددها جواب بده):\n${summary}`
+        : question;
+      const answer = await askAssistant(history(), text);
+      const proposal =
+        parseModelProposal(answer) ??
+        (looksLikeTransaction(question) ? parseLocalProposal(question) : null);
+      if (proposal) {
+        push({ kind: "proposal", id: nextId(), proposal });
+      } else {
+        push({ kind: "msg", id: nextId(), role: "assistant", text: answer });
+      }
+    } catch (e: any) {
+      const local = looksLikeTransaction(question)
+        ? parseLocalProposal(question)
+        : null;
+      if (local) {
+        push({
+          kind: "msg",
+          id: nextId(),
+          role: "assistant",
+          text: "به مدل وصل نشدم، ولی از متن خودت این پیش‌نمایش رو ساختم؛ قبل از ثبت بررسیش کن.",
+        });
+        push({ kind: "proposal", id: nextId(), proposal: local });
+      } else {
+        push({
+          kind: "msg",
+          id: nextId(),
+          role: "assistant",
+          text: e?.message || "خطایی پیش آمد؛ دوباره تلاش کن.",
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send(raw?: string) {
+    const question = (raw ?? input).trim();
+    if (!question || busy) return;
+    setInput("");
+    push({ kind: "msg", id: nextId(), role: "user", text: question });
+
+    if (looksLikeAnalysis(question)) {
+      const settings = await loadAiSettings();
+      if (settings.summaryConsent === "never") {
+        push({
+          kind: "msg",
+          id: nextId(),
+          role: "assistant",
+          text: "طبق تنظیماتت خلاصهٔ مالی برای مدل فرستاده نمی‌شه. اگر خواستی، از تنظیمات ← دستیار هوش مصنوعی اجازهٔ ارسال خلاصه رو عوض کن؛ یا سؤال رو بدون دادهٔ مالی بپرس.",
+        });
+        return;
+      }
+      const summary = await buildFinancialSummary();
+      if (settings.summaryConsent === "ask") {
+        push({ kind: "consent", id: nextId(), question, summary });
+        return;
+      }
+      await runAsk(question, summary);
+      return;
+    }
+    await runAsk(question);
+  }
+
+  async function confirmProposal(item: Extract<ChatItem, { kind: "proposal" }>) {
+    const p = item.proposal;
+    try {
+      if (p.type === "spending") {
+        await addSpending({
+          amount: p.amount,
+          reasonTitle: p.category,
+          importance: "1",
+          transactionDate: p.date,
+        });
+      } else {
+        await addIncome({
+          amount: p.amount,
+          reasonTitle: p.category,
+          destinationTitle: p.destination || "نقد",
+          transactionDate: p.date,
+        });
+      }
+      bumpDataRevision();
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id && i.kind === "proposal"
+            ? { ...i, done: "ثبت شد ✅" }
+            : i,
+        ),
+      );
+    } catch {
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id && i.kind === "proposal"
+            ? { ...i, done: "ثبت نشد؛ دوباره تلاش کن." }
+            : i,
+        ),
+      );
+    }
+  }
+
+  const markDone = (id: number, done: string) =>
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === id && (i.kind === "proposal" || i.kind === "consent")
+          ? { ...i, done }
+          : i,
+      ),
+    );
+
+  return (
+    <Mother _Hpadding={18}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTitle}>
+            <IconSymbol type="Ionicons" name="sparkles" size={24} color={colors.theOrange} />
+            <Span type="title" style={styles.title}>دستیار هوشمند</Span>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="تنظیمات دستیار"
+            onPress={() => router.navigate("/ai-settings")}
+            style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.divider, borderRadius: Math.min(colors.radiusControl, 20) }]}
+          >
+            <IconSymbol type="Ionicons" name="settings-outline" size={20} color={colors.tint} />
+          </TouchableOpacity>
+        </View>
+
+        {keyReady === false && (
+          <Reveal index={0}>
+            <AcrylicCard style={styles.noKey}>
+              <Span type="defaultSemiBold">هنوز کلید API نداری</Span>
+              <Span style={{ color: colors.muted }}>
+                برای چت با مدل، کلید خودت رو وارد کن؛ کلید رایگان Gemini از
+                aistudio.google.com/apikey گرفته می‌شه و فقط رمزنگاری‌شده روی
+                گوشی خودت می‌مونه.
+              </Span>
+              <PressableScale onPress={() => router.navigate("/ai-settings")}>
+                <View style={[styles.primaryBtn, { backgroundColor: colors.mustard, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                  <Span type="defaultBold" style={{ color: colors.onMustard }}>
+                    تنظیم کلید دستیار
+                  </Span>
+                </View>
+              </PressableScale>
+            </AcrylicCard>
+          </Reveal>
+        )}
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        >
+          {items.map((item, idx) => {
+            if (item.kind === "msg") {
+              const mine = item.role === "user";
+              return (
+                <Reveal key={item.id} index={Math.min(idx, 4)}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      mine
+                        ? { backgroundColor: colors.mustard, alignSelf: "flex-start", borderRadius: colors.radiusCard }
+                        : { backgroundColor: colors.card, borderColor: colors.divider, alignSelf: "flex-end", borderRadius: colors.radiusCard },
+                    ]}
+                  >
+                    <Span style={{ color: mine ? colors.onMustard : colors.text }}>
+                      {item.text}
+                    </Span>
+                  </View>
+                </Reveal>
+              );
+            }
+            if (item.kind === "proposal") {
+              const p = item.proposal;
+              return (
+                <Reveal key={item.id} index={1}>
+                  <AcrylicCard style={styles.card}>
+                    <Span type="defaultBold">
+                      {p.type === "spending" ? "پیش‌نمایش هزینه" : "پیش‌نمایش درآمد"}
+                    </Span>
+                    <Span>مبلغ: {faAmount(p.amount)}</Span>
+                    <Span>دسته‌بندی: {p.category}</Span>
+                    {p.type === "income" && (
+                      <Span>مقصد: {p.destination || "نقد"}</Span>
+                    )}
+                    <Span>
+                      تاریخ: {moment(p.date).locale("fa").format("jD jMMMM jYYYY")}
+                    </Span>
+                    {item.done ? (
+                      <Span type="defaultSemiBold" style={{ color: colors.income }}>
+                        {item.done}
+                      </Span>
+                    ) : (
+                      <View style={styles.row}>
+                        <PressableScale onPress={() => confirmProposal(item)}>
+                          <View style={[styles.primaryBtn, { backgroundColor: colors.mustard, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                            <Span type="defaultBold" style={{ color: colors.onMustard }}>
+                              تأیید و ثبت
+                            </Span>
+                          </View>
+                        </PressableScale>
+                        <PressableScale onPress={() => markDone(item.id, "لغو شد؛ چیزی ثبت نشد.")}>
+                          <View style={[styles.ghostBtn, { borderColor: colors.divider, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                            <Span type="defaultSemiBold">لغو</Span>
+                          </View>
+                        </PressableScale>
+                      </View>
+                    )}
+                  </AcrylicCard>
+                </Reveal>
+              );
+            }
+            return (
+              <Reveal key={item.id} index={1}>
+                <AcrylicCard style={styles.card}>
+                  <Span type="defaultBold">اجازهٔ ارسال خلاصهٔ مالی؟</Span>
+                  <Span style={{ color: colors.muted }}>
+                    برای جواب این سؤال، فقط همین خلاصهٔ تجمیعی برای مدل
+                    فرستاده می‌شه؛ اسم اشخاص و جزئیات تراکنش‌ها فرستاده نمی‌شه:
+                  </Span>
+                  <Span>{item.summary}</Span>
+                  {item.done ? (
+                    <Span type="defaultSemiBold">{item.done}</Span>
+                  ) : (
+                    <View style={styles.row}>
+                      <PressableScale
+                        onPress={async () => {
+                          markDone(item.id, "اجازه دادی؛ خلاصه فرستاده شد.");
+                          await runAsk(item.question, item.summary);
+                        }}
+                      >
+                        <View style={[styles.primaryBtn, { backgroundColor: colors.mustard, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                          <Span type="defaultBold" style={{ color: colors.onMustard }}>
+                            اجازه می‌دم
+                          </Span>
+                        </View>
+                      </PressableScale>
+                      <PressableScale onPress={() => markDone(item.id, "اجازه ندادی؛ چیزی فرستاده نشد.")}>
+                        <View style={[styles.ghostBtn, { borderColor: colors.divider, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                          <Span type="defaultSemiBold">نه</Span>
+                        </View>
+                      </PressableScale>
+                    </View>
+                  )}
+                </AcrylicCard>
+              </Reveal>
+            );
+          })}
+          {busy && (
+            <View style={styles.busy}>
+              <ActivityIndicator color={colors.tint} />
+              <Span style={{ color: colors.muted }}>دستیار داره فکر می‌کنه…</Span>
+            </View>
+          )}
+        </ScrollView>
+
+        <View style={styles.chips}>
+          {CHIPS.map((chip) => (
+            <TouchableOpacity
+              key={chip}
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={() => send(chip)}
+              style={[styles.chip, { backgroundColor: colors.card, borderColor: colors.divider, borderRadius: 999 }]}
+            >
+              <Span style={styles.chipText}>{chip}</Span>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View
+          style={[
+            styles.inputRow,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.divider,
+              borderRadius: colors.radiusSheet,
+              marginBottom: Math.max(insets.bottom, 8),
+            },
+          ]}
+        >
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder="پیامت رو بنویس…"
+            placeholderTextColor={colors.placeHolderColor}
+            accessibilityLabel="پیام به دستیار"
+            multiline
+            style={[styles.input, { color: colors.text }]}
+          />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="ارسال"
+            disabled={busy || !input.trim()}
+            onPress={() => send()}
+            style={[
+              styles.sendBtn,
+              {
+                backgroundColor: colors.mustard,
+                borderRadius: 999,
+                opacity: busy || !input.trim() ? 0.45 : 1,
+              },
+            ]}
+          >
+            <IconSymbol type="Ionicons" name="arrow-up" size={20} color={colors.onMustard} />
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </Mother>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 10,
+    direction: "rtl",
+  },
+  headerTitle: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  title: { fontSize: 24, lineHeight: 32, flexShrink: 1 },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  noKey: { gap: 10, marginBottom: 12 },
+  scroll: { direction: "rtl", gap: 10, paddingVertical: 8 },
+  bubble: {
+    maxWidth: "88%",
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  card: { gap: 8, alignSelf: "stretch" },
+  row: { flexDirection: "row", gap: 10, flexWrap: "wrap", marginTop: 4 },
+  primaryBtn: { paddingVertical: 12, paddingHorizontal: 18, alignItems: "center" },
+  ghostBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    alignItems: "center",
+    borderWidth: 1,
+  },
+  busy: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingVertical: 8, direction: "rtl" },
+  chip: { borderWidth: 1, paddingVertical: 8, paddingHorizontal: 12 },
+  chipText: { fontSize: 13 },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 10,
+    borderWidth: 1,
+    padding: 8,
+    direction: "rtl",
+  },
+  input: {
+    flex: 1,
+    fontFamily: "VazirRegular",
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: "right",
+    maxHeight: 110,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

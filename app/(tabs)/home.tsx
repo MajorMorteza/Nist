@@ -1,3 +1,4 @@
+import { AiHomeButton } from "@/components/AiButton";
 import { IconSymbol, Mother, Span } from "@/components/Elements";
 import { AcrylicCard, PressableScale, Reveal } from "@/components/WinUI";
 import { Colors } from "@/constants/Colors";
@@ -79,6 +80,10 @@ export default function Dashboard() {
               <Span style={{ color: colors.balanceExpense }}>▼ هزینه این ماه: {fa(totals.monthOut)}</Span>
             </View>
           </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <AiHomeButton />
         </Reveal>
 
         <View style={styles.cardsRow}>

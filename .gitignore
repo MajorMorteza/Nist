@@ -49,3 +49,4 @@ android/build/
 android/app/.cxx/
 *.apk
 *.aab
+android/local.properties

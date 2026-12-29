@@ -4,6 +4,37 @@ apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
+// libtinyasr.so (arm64-v8a, tinyasr GPL-3.0-or-later) is committed as base64
+// text (libtinyasr.so.b64) because the repository write route used for this
+// project carries UTF-8 text only. Decode it back to the real .so at
+// configuration time, before CMake configures, verifying its SHA-256.
+// If a real .so is already present and matches, it is left untouched.
+def tinyAsrDir = file("src/main/jniLibs/arm64-v8a")
+def tinyAsrSo = new File(tinyAsrDir, "libtinyasr.so")
+def tinyAsrB64 = new File(tinyAsrDir, "libtinyasr.so.b64")
+def tinyAsrSha256 = "63b833af5a7b699473091eef8b5a1ea2a0487d4cc19d3d3de1005b7c972c912a"
+def sha256Of = { File f ->
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    f.withInputStream { input ->
+        byte[] buffer = new byte[65536]
+        int read
+        while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read)
+    }
+    digest.digest().collect { String.format("%02x", it) }.join()
+}
+if (!tinyAsrSo.exists() || sha256Of(tinyAsrSo) != tinyAsrSha256) {
+    if (!tinyAsrB64.exists()) {
+        throw new GradleException("libtinyasr.so and libtinyasr.so.b64 are both missing in ${tinyAsrDir}")
+    }
+    tinyAsrDir.mkdirs()
+    def decoded = java.util.Base64.getMimeDecoder().decode(tinyAsrB64.getText("UTF-8"))
+    tinyAsrSo.bytes = decoded
+    if (sha256Of(tinyAsrSo) != tinyAsrSha256) {
+        throw new GradleException("Decoded libtinyasr.so SHA-256 does not match the expected value")
+    }
+    logger.lifecycle("Decoded libtinyasr.so from libtinyasr.so.b64 (SHA-256 verified)")
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.

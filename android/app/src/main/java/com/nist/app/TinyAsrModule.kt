@@ -76,6 +76,7 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
     fun prepareModel(modelGzPath: String, promise: Promise) {
         executor.execute {
             try {
+                check(nativeAvailable) { "کتابخانهٔ بومی tinyasr در این بیلد نیست" }
                 val (asr, vad) = modelFiles(modelGzPath)
                 val ok = nativePrepare(asr.path, vad.path)
                 if (ok) promise.resolve(true)
@@ -90,7 +91,7 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
     fun deleteModel(modelGzPath: String, promise: Promise) {
         executor.execute {
             try {
-                nativeRelease()
+                if (nativeAvailable) nativeRelease()
                 val dir = File(modelGzPath).parentFile
                 listOf(
                     "fa.tzf.gz", "fa.tzf", "silero_vad.onnx.gz", "silero_vad.onnx",
@@ -203,6 +204,7 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
                     val hi = pcmBytes[i * 2 + 1].toInt()
                     samples[i] = ((hi shl 8) or lo) / 32768f
                 }
+                check(nativeAvailable) { "کتابخانهٔ بومی tinyasr در این بیلد نیست" }
                 val (asr, vad) = modelFiles(modelGzPath)
                 val json = nativeTranscribe(asr.path, vad.path, samples)
                     ?: throw IllegalStateException(nativeLastError())
@@ -232,8 +234,13 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
     companion object {
         const val NAME = "TinyAsr"
 
-        init {
+        // If the native library is absent from a build, voice entry reports
+        // a clear error instead of crashing the app on module load.
+        val nativeAvailable: Boolean = try {
             System.loadLibrary("nist_tinyasr")
+            true
+        } catch (e: UnsatisfiedLinkError) {
+            false
         }
     }
 }

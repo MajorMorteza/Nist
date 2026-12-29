@@ -1,4 +1,5 @@
 // hooks/DB/dbInit.ts
+import { logError, logInfo } from "@/hooks/appLog";
 import { getDbConnection } from "./helpers";
 import { incomeTableSQL } from "./schemas/income";
 import { incomeDestinationsTableSQL } from "./schemas/income_destinations";
@@ -34,8 +35,10 @@ export const initializeDatabase = async () => {
     await runMigrations(db);
 
     console.log("[DB] ✅ All tables are ready.");
+    logInfo("دیتابیس", "دیتابیس آماده شد.");
   } catch (error) {
     console.error("[DB] ❌ Initialization error:", error);
+    logError("دیتابیس", `آماده‌سازی دیتابیس ناموفق بود: ${(error as any)?.message ?? error}`);
   }
 };
 
@@ -66,5 +69,6 @@ async function runMigrations(db: any) {
     }
   } catch (error) {
     console.error("[DB] ❌ Migration error:", error);
+    logError("دیتابیس", `مهاجرت دیتابیس ناموفق بود: ${(error as any)?.message ?? error}`);
   }
 }

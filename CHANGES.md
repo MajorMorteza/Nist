@@ -1,5 +1,10 @@
 # Changes
 
+## nist 0.0.8 (8 Dey 1405)
+
+- Carries Hark's 0.0.7 crash fix (de5835a): custom CMake moved to `src/main/jni` and also builds React Native's `libappmodules.so`, so the app no longer crashes after the splash screen
+- Local log section (Settings → «لاگ‌ها»), like Vivlume's log but fully on-device: technical events and errors only (app start/version, database, tinyasr model download/load, recording/recognition, AI provider errors without the API key, backup import/export), Jalali timestamps, level filter (all/info/warning/error), share sheet, copy and clear. Nothing is sent automatically; amounts, transaction text, names and API keys never enter the log (messages are sanitized before saving). Rotating store capped at 400 entries / 256 KB
+
 ## nist 0.0.7 (8 Dey 1405)
 
 - Experimental offline Persian voice entry with tinyasr (GPL-3.0-or-later): Settings → «ثبت صوتی آزمایشی» toggle (off removes the mic button, data stays), optional in-app download of the Persian model + Silero VAD (~38 MB, not bundled), mic button in the AI chat, on-device recording/recognition (AudioRecord 16 kHz, no audio uploaded), recognized text enters the same transaction preview/confirm flow; nothing is recorded without the user's confirmation

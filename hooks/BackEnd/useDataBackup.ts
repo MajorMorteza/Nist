@@ -1,3 +1,4 @@
+import { logError, logInfo } from "@/hooks/appLog";
 import { cancelLoanReminderNotifications } from "@/hooks/BackEnd/loanReminders/reminderNotifications";
 import { bumpDataRevision } from "@/hooks/BackEnd/useDataRevision";
 import {
@@ -355,11 +356,13 @@ export function useDataBackup() {
         iosFile.write(csv);
       }
 
+      logInfo("پشتیبان", `خروجی پشتیبان ساخته شد (${Math.min(summary.rows, 999)} رکورد).`);
       toast.success(`پشتیبان در فایل «${savedName}» ذخیره شد.`);
     } catch (error) {
       if (isPickerCancel(error)) return;
 
       console.error("[Backup] ❌ export error:", error);
+      logError("پشتیبان", `خروجی پشتیبان ناموفق بود: ${(error as any)?.message ?? error}`);
       toast.error("ذخیره فایل پشتیبان انجام نشد.");
     } finally {
       setIsExporting(false);
@@ -395,9 +398,11 @@ export function useDataBackup() {
 
       bumpDataRevision();
 
+      logInfo("پشتیبان", `بازگردانی پشتیبان انجام شد (${Math.min(summary.rows, 999)} رکورد).`);
       toast.success(`${summary.rows} رکورد از فایل پشتیبان بازگردانی شد.`);
     } catch (error) {
       console.error("[Backup] ❌ import error:", error);
+      logError("پشتیبان", `بازگردانی پشتیبان ناموفق بود: ${(error as any)?.message ?? error}`);
       toast.error("فایل انتخاب‌شده یک پشتیبان معتبر نیست.");
     } finally {
       setIsImporting(false);
@@ -413,9 +418,11 @@ export function useDataBackup() {
 
       bumpDataRevision();
 
+      logInfo("پشتیبان", "همهٔ داده‌ها با درخواست کاربر پاک شد.");
       toast.success("همه داده‌ها پاک شد.");
     } catch (error) {
       console.error("[Backup] ❌ wipe error:", error);
+      logError("پشتیبان", `پاک کردن داده‌ها ناموفق بود: ${(error as any)?.message ?? error}`);
       toast.error("پاک کردن داده‌ها انجام نشد.");
     } finally {
       setIsWiping(false);

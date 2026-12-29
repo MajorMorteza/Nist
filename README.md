@@ -1,12 +1,14 @@
-# nist — 0.0.7
+# nist — 0.0.8
 
 Personal finance manager, a WinUI 3 redesign/fork of [Para](https://github.com/pooyabe/Para) by pooyabe. Offline, private, Jalali calendar, Persian RTL.
 
 Licensed under GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later), same as Para. See LICENSE. Original project: Para — Personal Accountant Application by pooyabe.
 
+Settings → «لاگ‌ها» keeps a local-only technical log on the phone (share/copy/clear, nothing sent automatically, no financial data or API keys in it).
+
 Experimental offline Persian voice entry uses [tinyasr](https://github.com/dkaraush/tinyasr) (GPL-3.0-or-later, with app-store exception) and Silero VAD (MIT). The Persian model is an optional in-app download, not bundled.
 
-Note for building 0.0.7: the prebuilt native library `android/app/src/main/jniLibs/arm64-v8a/libtinyasr.so` is a binary file and is not carried by the text-only snapshot commit to this repository; it is included in the `nist-0.0.7-source.zip` source archive. Place it at that path before building, or rebuild tinyasr for arm64-v8a with its C API.
+Note for building 0.0.8: the prebuilt native library ships in this repository as text-encoded `android/app/src/main/jniLibs/arm64-v8a/libtinyasr.so.b64`; `android/app/build.gradle` decodes it to `libtinyasr.so` at configuration time and verifies its SHA-256, so a plain clone builds. The raw `.so` is also included in the `nist-0.0.8-source.zip` source archive.
 
 ---
 

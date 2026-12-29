@@ -1,6 +1,7 @@
 import { NativeModules } from "react-native";
 import moment from "jalali-moment";
 
+import { logError, logInfo } from "@/hooks/appLog";
 import { getSetting } from "@/hooks/DB/actions/getSetting";
 import { setSetting } from "@/hooks/DB/actions/setSetting";
 import { getDbConnection } from "@/hooks/DB/helpers";
@@ -225,6 +226,8 @@ function extractText(provider: AiProviderId, json: any): string {
 export class AiError extends Error {}
 
 function friendlyError(status: number, detail: string): string {
+  // Status only: the provider body may echo user content and never enters the log.
+  logError("دستیار هوشمند", `ارائه‌دهنده خطای HTTP ${status} برگرداند.`);
   if (status === 401 || status === 403)
     return "کلید API پذیرفته نشد؛ کلید و ارائه‌دهنده را در تنظیمات دستیار بررسی کن.";
   if (status === 404)
@@ -280,8 +283,11 @@ async function callProvider(
     return out;
   } catch (e: any) {
     if (e instanceof AiError) throw e;
-    if (e?.name === "AbortError")
+    if (e?.name === "AbortError") {
+      logError("دستیار هوشمند", "پاسخ ارائه‌دهنده زمان‌بر شد (timeout).");
       throw new AiError("پاسخ ارائه‌دهنده خیلی طول کشید؛ اتصال اینترنت را بررسی کن.");
+    }
+    logError("دستیار هوشمند", "اتصال به ارائه‌دهنده برقرار نشد.");
     throw new AiError("اتصال به ارائه‌دهنده برقرار نشد؛ اینترنت را بررسی کن.");
   } finally {
     clearTimeout(timer);
@@ -366,8 +372,11 @@ export async function fetchAiModels(
       }
     } catch (e: any) {
       if (e instanceof AiError) throw e;
-      if (e?.name === "AbortError")
+      if (e?.name === "AbortError") {
+        logError("دستیار هوشمند", "گرفتن فهرست مدل‌ها زمان‌بر شد (timeout).");
         throw new AiError("گرفتن فهرست مدل‌ها خیلی طول کشید؛ اینترنت را بررسی کن.");
+      }
+      logError("دستیار هوشمند", "اتصال برای گرفتن فهرست مدل‌ها برقرار نشد.");
       throw new AiError("اتصال برای گرفتن فهرست مدل‌ها برقرار نشد؛ اینترنت را بررسی کن.");
     } finally {
       clearTimeout(timer);
@@ -407,10 +416,13 @@ export async function fetchAiModels(
     }
   }
   models = [...new Set(models)].sort((a, b) => a.localeCompare(b));
-  if (!models.length)
+  if (!models.length) {
+    logError("دستیار هوشمند", "ارائه‌دهنده فهرست مدل خالی برگرداند.");
     throw new AiError(
       "ارائه‌دهنده مدلی برنگرداند؛ نام مدل را دستی وارد کن یا کلید و آدرس پایه را بررسی کن.",
     );
+  }
+  logInfo("دستیار هوشمند", `فهرست مدل‌ها گرفته شد (${Math.min(models.length, 999)} مدل).`);
   return models;
 }
 

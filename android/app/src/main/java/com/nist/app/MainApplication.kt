@@ -23,6 +23,7 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           add(AiKeyStorePackage())
           add(TinyAsrPackage())
+          add(AppLogPackage())
         }
     )
   }

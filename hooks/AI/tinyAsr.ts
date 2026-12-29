@@ -1,3 +1,4 @@
+import { logError, logInfo, logWarn } from "@/hooks/appLog";
 import { getSetting } from "@/hooks/DB/actions/getSetting";
 import { setSetting } from "@/hooks/DB/actions/setSetting";
 import * as FileSystem from "expo-file-system/legacy";
@@ -85,6 +86,19 @@ async function downloadOne(
 export async function downloadModel(
   onProgress: (fraction: number) => void,
 ): Promise<void> {
+  logInfo("ثبت صوتی", "دانلود مدل فارسی شروع شد.");
+  try {
+    await downloadModelInner(onProgress);
+    logInfo("ثبت صوتی", "مدل فارسی دانلود و بارگذاری شد.");
+  } catch (e: any) {
+    logError("ثبت صوتی", `دانلود/بارگذاری مدل ناموفق بود: ${e?.message ?? e}`);
+    throw e;
+  }
+}
+
+async function downloadModelInner(
+  onProgress: (fraction: number) => void,
+): Promise<void> {
   await FileSystem.makeDirectoryAsync(modelDir(), { intermediates: true }).catch(
     () => undefined,
   );
@@ -103,6 +117,7 @@ export async function downloadModel(
 }
 
 export async function deleteModel(): Promise<void> {
+  logInfo("ثبت صوتی", "مدل فارسی حذف شد.");
   if (native) await native.deleteModel(nativeModelPath()).catch(() => false);
   for (const f of [modelPath(), vadPath()]) {
     await FileSystem.deleteAsync(f, { idempotent: true });
@@ -122,18 +137,45 @@ export async function ensureMicPermission(): Promise<boolean> {
       buttonNegative: "نه",
     },
   );
-  return granted === PermissionsAndroid.RESULTS.GRANTED;
+  const ok = granted === PermissionsAndroid.RESULTS.GRANTED;
+  if (!ok) logWarn("ثبت صوتی", "مجوز میکروفون داده نشد.");
+  return ok;
 }
 
 export async function startVoiceRecording(): Promise<void> {
-  if (!native) throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
-  await native.startRecording();
+  if (!native) {
+    logError("ثبت صوتی", "کتابخانهٔ بومی tinyasr در این بیلد نیست.");
+    throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
+  }
+  try {
+    await native.startRecording();
+    logInfo("ثبت صوتی", "ضبط صدا شروع شد.");
+  } catch (e: any) {
+    logError("ثبت صوتی", `شروع ضبط ناموفق بود: ${e?.message ?? e}`);
+    throw e;
+  }
 }
 
 export async function stopVoiceAndTranscribe(): Promise<string> {
-  if (!native) throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
-  const text = await native.stopRecordingAndTranscribe(nativeModelPath());
-  return (text ?? "").trim();
+  if (!native) {
+    logError("ثبت صوتی", "کتابخانهٔ بومی tinyasr در این بیلد نیست.");
+    throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
+  }
+  try {
+    const text = await native.stopRecordingAndTranscribe(nativeModelPath());
+    const trimmed = (text ?? "").trim();
+    // Only the length is logged; the recognized text itself never enters the log.
+    logInfo(
+      "ثبت صوتی",
+      trimmed
+        ? `تشخیص گفتار انجام شد (طول متن: ${Math.min(trimmed.length, 999)} نویسه).`
+        : "تشخیص گفتار متن خالی برگرداند.",
+    );
+    return trimmed;
+  } catch (e: any) {
+    logError("ثبت صوتی", `تشخیص گفتار ناموفق بود: ${e?.message ?? e}`);
+    throw e;
+  }
 }
 
 export async function cancelVoiceRecording(): Promise<void> {

@@ -8,6 +8,7 @@ import { Colors } from "@/constants/Colors";
 import { refreshLoanReminderSchedules } from "@/hooks/BackEnd/loanReminders/loanReminderSchedules";
 import { registerLoanReminderNotificationHandler } from "@/hooks/BackEnd/loanReminders/reminderNotifications";
 import { initializeDatabase } from "@/hooks/DB";
+import { installGlobalLogHandler, logError, logInfo } from "@/hooks/appLog";
 import {useColorScheme, useColors } from "@/hooks/useColorScheme";
 import { useAnimationsEnabled } from "@/components/WinUI";
 import { ThemeProvider } from "@/hooks/useTheme";
@@ -23,6 +24,8 @@ export default function RootLayout() {
      * It runs once when the component mounts.
      * The `initializeDatabase` function is responsible for setting up the database.
      */
+    installGlobalLogHandler();
+    logInfo("شروع برنامه", "nist باز شد.");
     registerLoanReminderNotificationHandler();
 
     initializeDatabase()
@@ -33,6 +36,7 @@ export default function RootLayout() {
       .then(() => refreshLoanReminderSchedules())
       .catch((error) => {
         console.warn("[LoanReminders] startup refresh failed:", error);
+        logError("شروع برنامه", `به‌روزرسانی یادآورها ناموفق بود: ${error?.message ?? error}`);
       });
   }, []);
 

@@ -51,6 +51,11 @@ const SETTINGS_ITEMS: SettingsItem[] = [
     icon: "file-tray-full-outline",
   },
   {
+    title: "لاگ‌ها",
+    route: "/logs",
+    icon: "document-text-outline",
+  },
+  {
     title: "راهنما",
     route: "/help",
     icon: "book-outline",

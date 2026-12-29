@@ -31,6 +31,11 @@ const SETTINGS_ITEMS: SettingsItem[] = [
     icon: "sparkles-outline",
   },
   {
+    title: "ثبت صوتی آزمایشی",
+    route: "/voice-settings",
+    icon: "mic-outline",
+  },
+  {
     title: "دسته‌بندی‌ها",
     route: "/categories",
     icon: "pricetags-outline",

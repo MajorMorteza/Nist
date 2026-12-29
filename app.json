@@ -2,7 +2,7 @@
   "expo": {
     "name": "nist",
     "slug": "nist",
-    "version": "0.0.6",
+    "version": "0.0.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "nist",
@@ -13,14 +13,16 @@
       "bundleIdentifier": "com.nist.app"
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#023841"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.nist.app",
-      "permissions": []
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro",

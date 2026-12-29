@@ -1,0 +1,141 @@
+import { getSetting } from "@/hooks/DB/actions/getSetting";
+import { setSetting } from "@/hooks/DB/actions/setSetting";
+import * as FileSystem from "expo-file-system/legacy";
+import { NativeModules, PermissionsAndroid, Platform } from "react-native";
+
+/**
+ * Experimental offline Persian speech recognition (tinyasr, GPL-3.0-or-later).
+ * The ~36 MB Persian model is an optional in-app download, never bundled.
+ * Recording + recognition run fully on-device; no audio leaves the phone.
+ */
+
+export const VOICE_ENABLED_KEY = "voice_asr_enabled";
+// Pinned to the tinyasr commit this build was verified against.
+const MODEL_BASE =
+  "https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/models";
+export const MODEL_URL = `${MODEL_BASE}/fa.tzf.gz`;
+export const VAD_URL = `${MODEL_BASE}/silero_vad.onnx.gz`;
+export const MODEL_SIZE_LABEL = "حدود ۳۸ مگابایت";
+
+type TinyAsrNative = {
+  prepareModel: (path: string) => Promise<boolean>;
+  deleteModel: (path: string) => Promise<boolean>;
+  startRecording: () => Promise<boolean>;
+  stopRecordingAndTranscribe: (path: string) => Promise<string>;
+  cancelRecording: () => Promise<boolean>;
+  isRecording: () => Promise<boolean>;
+};
+
+const native: TinyAsrNative | undefined = NativeModules.TinyAsr;
+
+export const voiceNativeAvailable = () => Platform.OS === "android" && !!native;
+
+export async function loadVoiceEnabled(): Promise<boolean> {
+  return (await getSetting(VOICE_ENABLED_KEY).catch(() => null)) === "1";
+}
+
+export async function saveVoiceEnabled(enabled: boolean): Promise<void> {
+  await setSetting(VOICE_ENABLED_KEY, enabled ? "1" : "0");
+}
+
+const modelDir = () => `${FileSystem.documentDirectory}tinyasr/`;
+export const modelPath = () => `${modelDir()}fa.tzf.gz`;
+const nativeModelPath = () => modelPath().replace(/^file:\/\//, "");
+
+const vadPath = () => `${modelDir()}silero_vad.onnx.gz`;
+
+export async function modelStatus(): Promise<{ ready: boolean; bytes: number }> {
+  const [model, vad] = await Promise.all([
+    FileSystem.getInfoAsync(modelPath()),
+    FileSystem.getInfoAsync(vadPath()),
+  ]);
+  const bytes =
+    (model.exists && !model.isDirectory ? (model.size ?? 0) : 0) +
+    (vad.exists && !vad.isDirectory ? (vad.size ?? 0) : 0);
+  // A truncated download must not count as ready.
+  const ready =
+    model.exists && (model.size ?? 0) > 30 * 1024 * 1024 &&
+    vad.exists && (vad.size ?? 0) > 1024 * 1024;
+  return { ready, bytes };
+}
+
+async function downloadOne(
+  url: string,
+  dest: string,
+  minBytes: number,
+  onProgress: (fraction: number) => void,
+): Promise<void> {
+  const tmp = `${dest}.part`;
+  await FileSystem.deleteAsync(tmp, { idempotent: true });
+  const task = FileSystem.createDownloadResumable(url, tmp, {}, (p) => {
+    if (p.totalBytesExpectedToWrite > 0) {
+      onProgress(Math.min(1, p.totalBytesWritten / p.totalBytesExpectedToWrite));
+    }
+  });
+  const result = await task.downloadAsync();
+  const info = await FileSystem.getInfoAsync(tmp);
+  if (!result || result.status !== 200 || !info.exists || (info.size ?? 0) < minBytes) {
+    await FileSystem.deleteAsync(tmp, { idempotent: true });
+    throw new Error("دانلود مدل ناموفق یا ناقص بود؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
+  }
+  await FileSystem.deleteAsync(dest, { idempotent: true });
+  await FileSystem.moveAsync({ from: tmp, to: dest });
+}
+
+export async function downloadModel(
+  onProgress: (fraction: number) => void,
+): Promise<void> {
+  await FileSystem.makeDirectoryAsync(modelDir(), { intermediates: true }).catch(
+    () => undefined,
+  );
+  // Persian model (~34 MiB) then Silero VAD (~2 MiB); progress weighted by size.
+  await downloadOne(MODEL_URL, modelPath(), 30 * 1024 * 1024, (f) =>
+    onProgress(f * 0.95),
+  );
+  await downloadOne(VAD_URL, vadPath(), 1024 * 1024, (f) =>
+    onProgress(0.95 + f * 0.05),
+  );
+  if (native) {
+    const ok = await native.prepareModel(nativeModelPath());
+    if (!ok) throw new Error("مدل دانلود شد ولی بارگذاری نشد؛ مدل را حذف و دوباره دانلود کن.");
+  }
+  onProgress(1);
+}
+
+export async function deleteModel(): Promise<void> {
+  if (native) await native.deleteModel(nativeModelPath()).catch(() => false);
+  for (const f of [modelPath(), vadPath()]) {
+    await FileSystem.deleteAsync(f, { idempotent: true });
+    await FileSystem.deleteAsync(`${f}.part`, { idempotent: true });
+  }
+}
+
+export async function ensureMicPermission(): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
+  const granted = await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+    {
+      title: "دسترسی به میکروفون",
+      message:
+        "برای ثبت صوتی هزینه، نیست به میکروفون نیاز دارد. صدا فقط روی همین گوشی و آفلاین به متن تبدیل می‌شود.",
+      buttonPositive: "اجازه می‌دم",
+      buttonNegative: "نه",
+    },
+  );
+  return granted === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+export async function startVoiceRecording(): Promise<void> {
+  if (!native) throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
+  await native.startRecording();
+}
+
+export async function stopVoiceAndTranscribe(): Promise<string> {
+  if (!native) throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
+  const text = await native.stopRecordingAndTranscribe(nativeModelPath());
+  return (text ?? "").trim();
+}
+
+export async function cancelVoiceRecording(): Promise<void> {
+  if (native) await native.cancelRecording().catch(() => false);
+}

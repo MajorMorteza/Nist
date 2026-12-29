@@ -16,9 +16,18 @@ import { bumpDataRevision } from "@/hooks/BackEnd/useDataRevision";
 import { addIncome } from "@/hooks/DB/actions/addIncome";
 import { addSpending } from "@/hooks/DB/actions/addSpending";
 import { useColors } from "@/hooks/useColorScheme";
-import { router } from "expo-router";
+import {
+  cancelVoiceRecording,
+  ensureMicPermission,
+  loadVoiceEnabled,
+  modelStatus,
+  startVoiceRecording,
+  stopVoiceAndTranscribe,
+  voiceNativeAvailable,
+} from "@/hooks/AI/tinyAsr";
+import { router, useFocusEffect } from "expo-router";
 import moment from "jalali-moment";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -58,6 +67,10 @@ export default function AiChatPage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [keyReady, setKeyReady] = useState<boolean | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceState, setVoiceState] = useState<
+    "idle" | "recording" | "transcribing"
+  >("idle");
   const idRef = useRef(2);
   const scrollRef = useRef<ScrollView>(null);
   const nextId = () => idRef.current++;
@@ -68,6 +81,21 @@ export default function AiChatPage() {
       .then(setKeyReady)
       .catch(() => setKeyReady(false));
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadVoiceEnabled()
+        .then(setVoiceEnabled)
+        .catch(() => setVoiceEnabled(false));
+    }, []),
+  );
+
+  useEffect(
+    () => () => {
+      cancelVoiceRecording().catch(() => undefined);
+    },
+    [],
+  );
 
   const push = (item: ChatItem) =>
     setItems((prev) => {
@@ -147,6 +175,68 @@ export default function AiChatPage() {
       return;
     }
     await runAsk(question);
+  }
+
+  async function toggleVoice() {
+    if (voiceState === "transcribing" || busy) return;
+    if (voiceState === "recording") {
+      setVoiceState("transcribing");
+      try {
+        const text = await stopVoiceAndTranscribe();
+        setVoiceState("idle");
+        if (!text) {
+          push({
+            kind: "msg",
+            id: nextId(),
+            role: "assistant",
+            text: "صدایی تشخیص داده نشد؛ نزدیک‌تر به گوشی و واضح‌تر بگو، مثلاً «پنجاه هزار تومن ناهار».",
+          });
+          return;
+        }
+        await send(text);
+      } catch (e: any) {
+        setVoiceState("idle");
+        push({
+          kind: "msg",
+          id: nextId(),
+          role: "assistant",
+          text: e?.message || "تشخیص صدا ناموفق بود؛ دوباره تلاش کن.",
+        });
+      }
+      return;
+    }
+    try {
+      const st = await modelStatus();
+      if (!st.ready) {
+        push({
+          kind: "msg",
+          id: nextId(),
+          role: "assistant",
+          text: "مدل فارسی هنوز دانلود نشده؛ از تنظیمات ← ثبت صوتی آزمایشی دانلودش کن (حدود ۳۸ مگابایت).",
+        });
+        router.navigate("/voice-settings");
+        return;
+      }
+      if (!(await ensureMicPermission())) {
+        push({
+          kind: "msg",
+          id: nextId(),
+          role: "assistant",
+          text: "بدون اجازهٔ میکروفون نمی‌تونم صدا ضبط کنم؛ از تنظیمات گوشی اجازهٔ میکروفون نیست را بده.",
+        });
+        return;
+      }
+      await startVoiceRecording();
+      setVoiceState("recording");
+    } catch (e: any) {
+      setVoiceState("idle");
+      push({
+        kind: "msg",
+        id: nextId(),
+        role: "assistant",
+        text: e?.message || "ضبط صدا شروع نشد؛ دوباره تلاش کن.",
+      });
+    }
   }
 
   async function confirmProposal(item: Extract<ChatItem, { kind: "proposal" }>) {
@@ -361,6 +451,17 @@ export default function AiChatPage() {
           ))}
         </View>
 
+        {voiceState !== "idle" && (
+          <View style={styles.busy}>
+            <ActivityIndicator color={colors.tint} />
+            <Span style={{ color: colors.muted }}>
+              {voiceState === "recording"
+                ? "در حال ضبط… حرفت که تمام شد دکمهٔ توقف را بزن."
+                : "در حال تبدیل صدا به متن روی گوشی…"}
+            </Span>
+          </View>
+        )}
+
         <View
           style={[
             styles.inputRow,
@@ -381,6 +482,40 @@ export default function AiChatPage() {
             multiline
             style={[styles.input, { color: colors.text }]}
           />
+          {voiceEnabled && voiceNativeAvailable() && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={
+                voiceState === "recording"
+                  ? "توقف ضبط و تبدیل به متن"
+                  : "ثبت صوتی"
+              }
+              disabled={busy || voiceState === "transcribing"}
+              onPress={toggleVoice}
+              style={[
+                styles.sendBtn,
+                {
+                  backgroundColor:
+                    voiceState === "recording" ? colors.theRed : colors.card,
+                  borderColor: colors.divider,
+                  borderWidth: 1,
+                  borderRadius: 999,
+                  opacity: busy || voiceState === "transcribing" ? 0.45 : 1,
+                },
+              ]}
+            >
+              {voiceState === "transcribing" ? (
+                <ActivityIndicator color={colors.tint} />
+              ) : (
+                <IconSymbol
+                  type="Ionicons"
+                  name={voiceState === "recording" ? "stop" : "mic"}
+                  size={20}
+                  color={voiceState === "recording" ? "#FFFFFF" : colors.tint}
+                />
+              )}
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="ارسال"

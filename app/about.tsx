@@ -66,7 +66,7 @@ export default function AboutPage() {
             بنویس و راحت بفهم پولت کجا رفته.
           </Span>
           <Span style={[styles.body, { color: colors.muted }]}>
-            نیست (nist) نسخهٔ آلفا 0.0.3، بازطراحی WinUI 3 از اپ متن‌باز Para ساختهٔ pooyabe است و با همان لایسنس AGPL-3.0-or-later منتشر می‌شود.
+            نیست (nist) نسخهٔ آلفا 0.0.7، بازطراحی WinUI 3 از اپ متن‌باز Para ساختهٔ pooyabe است و با همان لایسنس AGPL-3.0-or-later منتشر می‌شود.
           </Span>
         </Div>
 
@@ -89,7 +89,7 @@ export default function AboutPage() {
           </Div>
           <Span style={[styles.body, { color: colors.text }]}>
             نیست رایگان و بدون تبلیغ است؛ نیازی به ساخت حساب یا ثبت‌نام نداری.
-            اطلاعاتت فقط روی دستگاه خودت ذخیره می‌شود و به جایی فرستاده نمی‌شود.
+            اطلاعاتت فقط روی دستگاه خودت ذخیره می‌شود و به جایی فرستاده نمی‌شود. ثبت صوتی آزمایشی با کتابخانهٔ متن‌باز tinyasr (لایسنس GPL-3.0-or-later) و Silero VAD انجام می‌شود و صدا کاملاً آفلاین روی همین گوشی به متن تبدیل می‌شود.
           </Span>
         </Div>
 

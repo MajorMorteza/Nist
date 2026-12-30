@@ -83,6 +83,9 @@ const ION_TO_MATERIAL: Record<string, string> = {
   "chevron-back": "chevron-left",
   "chevron-down": "expand-more",
   "chevron-up": "expand-less",
+  "finger-print": "fingerprint",
+  backspace: "backspace",
+  "lock-closed": "lock",
 };
 
 const MATERIAL_TO_ION: Record<string, string> = {

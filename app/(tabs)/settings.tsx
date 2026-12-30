@@ -36,6 +36,11 @@ const SETTINGS_ITEMS: SettingsItem[] = [
     icon: "mic-outline",
   },
   {
+    title: "قفل برنامه",
+    route: "/lock-settings",
+    icon: "lock-closed-outline",
+  },
+  {
     title: "دسته‌بندی‌ها",
     route: "/categories",
     icon: "pricetags-outline",

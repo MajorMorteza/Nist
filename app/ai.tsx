@@ -15,6 +15,7 @@ import {
   type TransactionProposal,
 } from "@/hooks/AI/aiAssistant";
 import { bumpDataRevision } from "@/hooks/BackEnd/useDataRevision";
+import { isAppLocked, subscribeAppLocked } from "@/hooks/appLock";
 import { addIncome } from "@/hooks/DB/actions/addIncome";
 import { addSpending } from "@/hooks/DB/actions/addSpending";
 import { useColors } from "@/hooks/useColorScheme";
@@ -79,6 +80,8 @@ export default function AiChatPage() {
     "idle" | "recording" | "processing"
   >("idle");
   const [voiceSettingsReady, setVoiceSettingsReady] = useState(false);
+  const [appLocked, setAppLocked] = useState(isAppLocked());
+  useEffect(() => subscribeAppLocked(setAppLocked), []);
   const autoVoiceStartedRef = useRef(false);
   const idRef = useRef(2);
   const scrollRef = useRef<ScrollView>(null);
@@ -302,6 +305,8 @@ export default function AiChatPage() {
       autoVoiceStartedRef.current = false;
       return;
     }
+    // Widget/tile voice entry stays behind the app lock: wait for unlock.
+    if (appLocked) return;
     if (!voiceSettingsReady || autoVoiceStartedRef.current) return;
     autoVoiceStartedRef.current = true;
     router.setParams({ voice: undefined });
@@ -320,7 +325,7 @@ export default function AiChatPage() {
     }
     // toggleVoice/push are stable enough for this one-shot deep-link action.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.voice, voiceSettingsReady, voiceEnabled]);
+  }, [params.voice, voiceSettingsReady, voiceEnabled, appLocked]);
 
   async function confirmProposal(item: Extract<ChatItem, { kind: "proposal" }>) {
     const p = item.proposal;

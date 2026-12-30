@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
 
+import { AppLockGate } from "@/components/AppLockGate";
 import { InteractiveTourProvider } from "@/components/Tour/TourController";
 import { Colors } from "@/constants/Colors";
 import { refreshLoanReminderSchedules } from "@/hooks/BackEnd/loanReminders/loanReminderSchedules";
@@ -74,6 +75,7 @@ function RootNavigator() {
 
   return (
     <>
+      <AppLockGate>
       <InteractiveTourProvider>
         <Stack
           screenOptions={{
@@ -90,6 +92,7 @@ function RootNavigator() {
           <Stack.Screen name="+not-found" />
         </Stack>
       </InteractiveTourProvider>
+      </AppLockGate>
       <Toaster
         style={{
           backgroundColor: colors.text,

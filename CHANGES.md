@@ -1,5 +1,9 @@
 # Changes
 
+## nist 0.0.11 (9 Dey 1405)
+
+- Optional app lock (Settings → «قفل برنامه»): numeric PIN 4–8 digits with confirm entry, stored only as a salted PBKDF2 hash on the phone (never plain text, never logged), plus optional fingerprint unlock through the platform BiometricPrompt with the USE_BIOMETRIC permission. Lock screen with a palette/style-aware PIN pad on launch and when returning from the background (30 s grace), growing delay after wrong PINs, change/disable only after entering the current PIN, and a clear no-recovery warning before enabling. Widget/Quick Settings/shortcut voice entry waits behind the lock instead of recording. Local log records lock events without the PIN
+
 ## nist 0.0.10 (9 Dey 1405)
 
 - Gemini online voice entry beside tinyasr offline: Settings → «ثبت صوتی آزمایشی» lets the user choose «جمنای (آنلاین)» or «tinyasr (آفلاین)». In Gemini mode the recorded WAV clip is sent inline to Gemini with the user's own key/model and the structured result (amount/type/category/destination/date/note) enters the same transaction preview/confirm flow; nothing is recorded without confirmation. Clear Persian errors when the provider is not Gemini or key/model is missing. Local log records Gemini voice events with HTTP status only — no amounts, transaction text or API keys

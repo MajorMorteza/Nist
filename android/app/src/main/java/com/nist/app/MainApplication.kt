@@ -24,6 +24,7 @@ class MainApplication : Application(), ReactApplication {
           add(AiKeyStorePackage())
           add(TinyAsrPackage())
           add(AppLogPackage())
+          add(AppLockPackage())
         }
     )
   }

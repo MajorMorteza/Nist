@@ -76,7 +76,7 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
     fun prepareModel(modelGzPath: String, promise: Promise) {
         executor.execute {
             try {
-                check(nativeAvailable) { "کتابخانهٔ بومی tinyasr در این بیلد نیست" }
+                check(nativeAvailable) { "کتابخانهٔ بومی tinyasr بارگذاری نشد: $nativeLoadError" }
                 val (asr, vad) = modelFiles(modelGzPath)
                 val ok = nativePrepare(asr.path, vad.path)
                 if (ok) promise.resolve(true)
@@ -204,7 +204,7 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
                     val hi = pcmBytes[i * 2 + 1].toInt()
                     samples[i] = ((hi shl 8) or lo) / 32768f
                 }
-                check(nativeAvailable) { "کتابخانهٔ بومی tinyasr در این بیلد نیست" }
+                check(nativeAvailable) { "کتابخانهٔ بومی tinyasr بارگذاری نشد: $nativeLoadError" }
                 val (asr, vad) = modelFiles(modelGzPath)
                 val json = nativeTranscribe(asr.path, vad.path, samples)
                     ?: throw IllegalStateException(nativeLastError())
@@ -234,12 +234,17 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
     companion object {
         const val NAME = "TinyAsr"
 
-        // If the native library is absent from a build, voice entry reports
-        // a clear error instead of crashing the app on module load.
+        // If the native library cannot load, voice entry reports the real
+        // UnsatisfiedLinkError instead of crashing or hiding the cause.
+        // libtinyasr.so is loaded first: the JNI bridge depends on it.
+        var nativeLoadError: String = ""
+            private set
         val nativeAvailable: Boolean = try {
+            System.loadLibrary("tinyasr")
             System.loadLibrary("nist_tinyasr")
             true
         } catch (e: UnsatisfiedLinkError) {
+            nativeLoadError = e.message ?: e.toString()
             false
         }
     }

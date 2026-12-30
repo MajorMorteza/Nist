@@ -12,3 +12,10 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+
+# tinyasr voice entry: JNI symbols are bound by class/method name
+-keep class com.nist.app.TinyAsrModule { *; }
+-keep class com.nist.app.TinyAsrPackage { *; }
+-keepclassmembers class com.nist.app.TinyAsrModule {
+    native <methods>;
+}

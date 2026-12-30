@@ -1,5 +1,10 @@
 # Changes
 
+## nist 0.0.9 (9 Dey 1405)
+
+- Fix experimental voice entry failing on device with «کتابخانهٔ بومی tinyasr در این بیلد نیست»: `libtinyasr.so` has no DT_SONAME, so linking the JNI bridge by full path recorded the build-machine path as DT_NEEDED and Android could not find the library on the phone. The bridge now links by name (`-l:libtinyasr.so`, DT_NEEDED = `libtinyasr.so`), `tinyasr` is loaded before the bridge, and R8 keep rules protect the JNI class/methods
+- Native load failures now show the real UnsatisfiedLinkError in the UI and local log instead of a generic message
+
 ## nist 0.0.8 (8 Dey 1405)
 
 - Carries Hark's 0.0.7 crash fix (de5835a): custom CMake moved to `src/main/jni` and also builds React Native's `libappmodules.so`, so the app no longer crashes after the splash screen

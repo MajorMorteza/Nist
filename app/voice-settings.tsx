@@ -9,10 +9,14 @@ import {
   deleteModel,
   downloadModel,
   loadVoiceEnabled,
+  loadVoiceMethod,
   modelStatus,
   saveVoiceEnabled,
+  saveVoiceMethod,
   voiceNativeAvailable,
+  type VoiceMethod,
 } from "@/hooks/AI/tinyAsr";
+import { router } from "expo-router";
 import { useColors } from "@/hooks/useColorScheme";
 import { useEffect, useState } from "react";
 import {
@@ -33,6 +37,7 @@ export default function VoiceSettingsPage() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [enabled, setEnabled] = useState(false);
+  const [method, setMethod] = useState<VoiceMethod>("tinyasr");
   const [ready, setReady] = useState<boolean | null>(null);
   const [bytes, setBytes] = useState(0);
   const [downloading, setDownloading] = useState(false);
@@ -40,8 +45,13 @@ export default function VoiceSettingsPage() {
   const [status, setStatus] = useState("");
 
   const refresh = async () => {
-    const [en, st] = await Promise.all([loadVoiceEnabled(), modelStatus()]);
+    const [en, st, selectedMethod] = await Promise.all([
+      loadVoiceEnabled(),
+      modelStatus(),
+      loadVoiceMethod(),
+    ]);
     setEnabled(en);
+    setMethod(selectedMethod);
     setReady(st.ready);
     setBytes(st.bytes);
   };
@@ -57,6 +67,16 @@ export default function VoiceSettingsPage() {
       value
         ? "ثبت صوتی فعال شد؛ دکمهٔ میکروفون در چت دستیار می‌آید."
         : "ثبت صوتی خاموش شد؛ دکمهٔ میکروفون حذف شد و داده‌هایت سر جایش ماند.",
+    );
+  };
+
+  const chooseMethod = async (value: VoiceMethod) => {
+    setMethod(value);
+    await saveVoiceMethod(value);
+    setStatus(
+      value === "gemini"
+        ? "روش جمنای انتخاب شد؛ صدا برای پردازش به سرور گوگل می‌رود و کلید Gemini لازم است."
+        : "روش tinyasr انتخاب شد؛ صدا آفلاین و فقط روی همین گوشی پردازش می‌شود.",
     );
   };
 
@@ -101,10 +121,9 @@ export default function VoiceSettingsPage() {
           <SettingsPageHeader icon="mic-outline" title="ثبت صوتی آزمایشی" />
           <Spacer height={16} />
           <Span style={{ color: colors.muted }}>
-            با tinyasr صدایت کاملاً آفلاین و روی همین گوشی به متن فارسی تبدیل
-            می‌شود؛ هیچ صدایی به اینترنت فرستاده نمی‌شود و نیازی به کلید API
-            نیست. متن شناخته‌شده قبل از ثبت تراکنش، پیش‌نمایش و تأیید تو را
-            می‌خواهد.
+            روش ثبت صوتی را خودت انتخاب کن. در هر دو روش، نتیجه قبل از ثبت
+            تراکنش پیش‌نمایش و تأیید تو را می‌خواهد و بدون تأییدت چیزی ثبت
+            نمی‌شود.
           </Span>
           <Spacer height={20} />
 
@@ -127,7 +146,134 @@ export default function VoiceSettingsPage() {
             </View>
             <SettingsCardDivider />
             <View style={styles.block}>
-              <Span type="defaultSemiBold">مدل فارسی</Span>
+              <Span type="defaultSemiBold">روش ثبت صوتی</Span>
+              <TouchableOpacity
+                accessibilityRole="radio"
+                accessibilityState={{ selected: method === "gemini" }}
+                accessibilityLabel="جمنای آنلاین"
+                onPress={() => chooseMethod("gemini")}
+                style={[
+                  styles.methodOption,
+                  {
+                    backgroundColor:
+                      method === "gemini" ? colors.mustard : colors.card,
+                    borderColor:
+                      method === "gemini" ? colors.mustard : colors.divider,
+                    borderRadius: Math.min(colors.radiusControl, 18),
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.radio,
+                    {
+                      borderColor:
+                        method === "gemini" ? colors.onMustard : colors.muted,
+                      backgroundColor:
+                        method === "gemini" ? colors.onMustard : "transparent",
+                    },
+                  ]}
+                />
+                <View style={styles.methodText}>
+                  <Span
+                    type="defaultBold"
+                    style={{
+                      color: method === "gemini" ? colors.onMustard : colors.text,
+                    }}
+                  >
+                    جمنای (آنلاین)
+                  </Span>
+                  <Span
+                    style={{
+                      color: method === "gemini" ? colors.onMustard : colors.muted,
+                    }}
+                  >
+                    صدا به سرور گوگل فرستاده می‌شود؛ اینترنت و کلید Gemini
+                    لازم است و مبلغ و دسته را خودش درمی‌آورد.
+                  </Span>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="radio"
+                accessibilityState={{ selected: method === "tinyasr" }}
+                accessibilityLabel="tinyasr آفلاین"
+                onPress={() => chooseMethod("tinyasr")}
+                style={[
+                  styles.methodOption,
+                  {
+                    backgroundColor:
+                      method === "tinyasr" ? colors.mustard : colors.card,
+                    borderColor:
+                      method === "tinyasr" ? colors.mustard : colors.divider,
+                    borderRadius: Math.min(colors.radiusControl, 18),
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.radio,
+                    {
+                      borderColor:
+                        method === "tinyasr" ? colors.onMustard : colors.muted,
+                      backgroundColor:
+                        method === "tinyasr" ? colors.onMustard : "transparent",
+                    },
+                  ]}
+                />
+                <View style={styles.methodText}>
+                  <Span
+                    type="defaultBold"
+                    style={{
+                      color: method === "tinyasr" ? colors.onMustard : colors.text,
+                    }}
+                  >
+                    tinyasr (آفلاین)
+                  </Span>
+                  <Span
+                    style={{
+                      color: method === "tinyasr" ? colors.onMustard : colors.muted,
+                    }}
+                  >
+                    صدا فقط روی همین گوشی و آفلاین پردازش می‌شود و خصوصی
+                    می‌ماند؛ مدل فارسی باید دانلود شده باشد.
+                  </Span>
+                </View>
+              </TouchableOpacity>
+            </View>
+            {method === "gemini" ? (
+              <>
+                <SettingsCardDivider />
+                <View style={styles.block}>
+                  <Span type="defaultSemiBold">کلید و مدل جمنای</Span>
+                  <Span style={{ color: colors.muted }}>
+                    برای این روش، ارائه‌دهندهٔ دستیار باید Google Gemini باشد
+                    و کلید و مدلش تنظیم شده باشد. کلید فقط رمزنگاری‌شده روی
+                    گوشی خودت می‌ماند.
+                  </Span>
+                  <View style={styles.buttons}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={() => router.navigate("/ai-settings")}
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          backgroundColor: colors.mustard,
+                          borderRadius: Math.min(colors.radiusControl, 18),
+                        },
+                      ]}
+                    >
+                      <Span type="defaultBold" style={{ color: colors.onMustard }}>
+                        تنظیم کلید جمنای
+                      </Span>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
+                <SettingsCardDivider />
+                <View style={styles.block}>
+                  <Span type="defaultSemiBold">مدل فارسی tinyasr</Span>
               <Span style={{ color: colors.muted }}>
                 {ready === null
                   ? "در حال بررسی مدل…"
@@ -198,11 +344,28 @@ export default function VoiceSettingsPage() {
                   </TouchableOpacity>
                 )}
               </View>
-              {!voiceNativeAvailable() && (
-                <Span style={{ color: colors.muted }}>
-                  ثبت صوتی فقط در نسخهٔ اندروید در دسترس است.
-                </Span>
-              )}
+                  {!voiceNativeAvailable() && (
+                    <Span style={{ color: colors.muted }}>
+                      ثبت صوتی فقط در نسخهٔ اندروید در دسترس است.
+                    </Span>
+                  )}
+                </View>
+              </>
+            )}
+          </SettingsCard>
+
+          <Spacer height={16} />
+          <SettingsCard>
+            <View style={styles.block}>
+              <Span type="defaultSemiBold">ثبت سریع بدون باز کردن نیست</Span>
+              <Span style={{ color: colors.muted }}>
+                ویجت «ثبت صوتی» را از بخش ویجت‌های صفحهٔ اصلی به صفحه‌ات اضافه
+                کن؛ یا پنل اعلان‌ها را پایین بکش، ویرایش دکمه‌های سریع را بزن
+                و دکمهٔ «ثبت صوتی» نیست را به پنل اضافه کن. روی آیکون نیست هم
+                می‌توانی نگه داری و میانبر «ثبت صوتی» را بزنی. هر سه مستقیم
+                ضبط را با روش انتخاب‌شده شروع می‌کنند و نتیجه قبل از ثبت،
+                پیش‌نمایش و تأیید تو را می‌خواهد.
+              </Span>
             </View>
           </SettingsCard>
 
@@ -215,9 +378,9 @@ export default function VoiceSettingsPage() {
 
           <Spacer height={20} />
           <Span style={{ color: colors.muted }}>
-            تشخیص گفتار با کتابخانهٔ متن‌باز tinyasr (لایسنس GPL-3.0-or-later)
-            انجام می‌شود. این قابلیت آزمایشی است؛ دقت و سرعتش روی گوشی تو با
-            تست خودت معلوم می‌شود.
+            تشخیص آفلاین با کتابخانهٔ متن‌باز tinyasr (لایسنس
+            GPL-3.0-or-later) انجام می‌شود. ثبت صوتی آزمایشی است؛ دقت و
+            سرعت هر روش روی گوشی تو با تست خودت معلوم می‌شود.
           </Span>
         </Div>
       </ScrollView>
@@ -236,6 +399,22 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, gap: 4 },
   block: { gap: 10, paddingVertical: 16, paddingHorizontal: 18 },
+  methodOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    minHeight: 72,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  methodText: { flex: 1, gap: 3 },
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 999,
+    borderWidth: 2,
+  },
   buttons: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   primaryBtn: {
     paddingVertical: 12,

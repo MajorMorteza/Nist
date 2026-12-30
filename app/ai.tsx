@@ -2,6 +2,8 @@ import { IconSymbol, Mother, Span } from "@/components/Elements";
 import { AcrylicCard, PressableScale, Reveal } from "@/components/WinUI";
 import {
   askAssistant,
+  askGeminiVoiceTransaction,
+  ensureGeminiVoiceReady,
   buildFinancialSummary,
   hasAiKey,
   loadAiSettings,
@@ -20,12 +22,15 @@ import {
   cancelVoiceRecording,
   ensureMicPermission,
   loadVoiceEnabled,
+  loadVoiceMethod,
   modelStatus,
   startVoiceRecording,
   stopVoiceAndTranscribe,
+  stopVoiceRecordingForGemini,
   voiceNativeAvailable,
+  type VoiceMethod,
 } from "@/hooks/AI/tinyAsr";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import moment from "jalali-moment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -54,6 +59,7 @@ const CHIPS = [
 const faAmount = (n: number) => Math.round(n).toLocaleString("fa-IR") + " تومان";
 
 export default function AiChatPage() {
+  const params = useLocalSearchParams<{ voice?: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ChatItem[]>([
@@ -68,9 +74,12 @@ export default function AiChatPage() {
   const [busy, setBusy] = useState(false);
   const [keyReady, setKeyReady] = useState<boolean | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceMethod, setVoiceMethod] = useState<VoiceMethod>("tinyasr");
   const [voiceState, setVoiceState] = useState<
-    "idle" | "recording" | "transcribing"
+    "idle" | "recording" | "processing"
   >("idle");
+  const [voiceSettingsReady, setVoiceSettingsReady] = useState(false);
+  const autoVoiceStartedRef = useRef(false);
   const idRef = useRef(2);
   const scrollRef = useRef<ScrollView>(null);
   const nextId = () => idRef.current++;
@@ -84,9 +93,16 @@ export default function AiChatPage() {
 
   useFocusEffect(
     useCallback(() => {
-      loadVoiceEnabled()
-        .then(setVoiceEnabled)
-        .catch(() => setVoiceEnabled(false));
+      Promise.all([loadVoiceEnabled(), loadVoiceMethod()])
+        .then(([enabled, method]) => {
+          setVoiceEnabled(enabled);
+          setVoiceMethod(method);
+          setVoiceSettingsReady(true);
+        })
+        .catch(() => {
+          setVoiceEnabled(false);
+          setVoiceSettingsReady(true);
+        });
     }, []),
   );
 
@@ -178,10 +194,47 @@ export default function AiChatPage() {
   }
 
   async function toggleVoice() {
-    if (voiceState === "transcribing" || busy) return;
+    if (voiceState === "processing" || busy) return;
     if (voiceState === "recording") {
-      setVoiceState("transcribing");
+      setVoiceState("processing");
       try {
+        if (voiceMethod === "gemini") {
+          const audio = await stopVoiceRecordingForGemini();
+          if (!audio) {
+            setVoiceState("idle");
+            push({
+              kind: "msg",
+              id: nextId(),
+              role: "assistant",
+              text: "ضبط خیلی کوتاه بود؛ نزدیک‌تر به گوشی و واضح‌تر بگو، مثلاً «پنجاه هزار تومن ناهار خرج شد».",
+            });
+            return;
+          }
+          const result = await askGeminiVoiceTransaction(audio);
+          setVoiceState("idle");
+          if (result.transcript) {
+            push({
+              kind: "msg",
+              id: nextId(),
+              role: "user",
+              text: result.transcript,
+            });
+          }
+          if (result.proposal) {
+            push({ kind: "proposal", id: nextId(), proposal: result.proposal });
+          } else {
+            push({
+              kind: "msg",
+              id: nextId(),
+              role: "assistant",
+              text:
+                result.message ||
+                "از صدا تراکنش مشخصی درنیامد؛ مبلغ و موضوع را واضح‌تر بگو، مثلاً «پنجاه هزار تومن ناهار خرج شد».",
+            });
+          }
+          return;
+        }
+
         const text = await stopVoiceAndTranscribe();
         setVoiceState("idle");
         if (!text) {
@@ -200,24 +253,28 @@ export default function AiChatPage() {
           kind: "msg",
           id: nextId(),
           role: "assistant",
-          text: e?.message || "تشخیص صدا ناموفق بود؛ دوباره تلاش کن.",
+          text: e?.message || "ثبت صوتی ناموفق بود؛ دوباره تلاش کن.",
         });
       }
       return;
     }
     try {
-      const st = await modelStatus();
-      if (!st.ready) {
-        push({
-          kind: "msg",
-          id: nextId(),
-          role: "assistant",
-          text: "مدل فارسی هنوز دانلود نشده؛ از تنظیمات ← ثبت صوتی آزمایشی دانلودش کن (حدود ۳۸ مگابایت).",
-        });
-        router.navigate("/voice-settings");
-        return;
+      if (voiceMethod === "gemini") {
+        await ensureGeminiVoiceReady();
+      } else {
+        const st = await modelStatus();
+        if (!st.ready) {
+          push({
+            kind: "msg",
+            id: nextId(),
+            role: "assistant",
+            text: "مدل فارسی tinyasr هنوز دانلود نشده؛ از تنظیمات ← ثبت صوتی آزمایشی دانلودش کن (حدود ۳۸ مگابایت)، یا روش جمنای را انتخاب کن.",
+          });
+          router.navigate("/voice-settings");
+          return;
+        }
       }
-      if (!(await ensureMicPermission())) {
+      if (!(await ensureMicPermission(voiceMethod))) {
         push({
           kind: "msg",
           id: nextId(),
@@ -226,7 +283,7 @@ export default function AiChatPage() {
         });
         return;
       }
-      await startVoiceRecording();
+      await startVoiceRecording(voiceMethod);
       setVoiceState("recording");
     } catch (e: any) {
       setVoiceState("idle");
@@ -238,6 +295,32 @@ export default function AiChatPage() {
       });
     }
   }
+
+  // Widget / Quick Settings tile / app shortcut deep link: nist://ai?voice=1
+  useEffect(() => {
+    if (params.voice !== "1") {
+      autoVoiceStartedRef.current = false;
+      return;
+    }
+    if (!voiceSettingsReady || autoVoiceStartedRef.current) return;
+    autoVoiceStartedRef.current = true;
+    router.setParams({ voice: undefined });
+    if (!voiceEnabled || !voiceNativeAvailable()) {
+      push({
+        kind: "msg",
+        id: nextId(),
+        role: "assistant",
+        text: "ثبت صوتی هنوز فعال نیست؛ اول از تنظیمات ← ثبت صوتی آزمایشی روشنش کن و روش جمنای یا tinyasr را انتخاب کن.",
+      });
+      router.navigate("/voice-settings");
+      return;
+    }
+    if (voiceState === "idle" && !busy) {
+      void toggleVoice();
+    }
+    // toggleVoice/push are stable enough for this one-shot deep-link action.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.voice, voiceSettingsReady, voiceEnabled]);
 
   async function confirmProposal(item: Extract<ChatItem, { kind: "proposal" }>) {
     const p = item.proposal;
@@ -369,6 +452,7 @@ export default function AiChatPage() {
                     <Span>
                       تاریخ: {moment(p.date).locale("fa").format("jD jMMMM jYYYY")}
                     </Span>
+                    {!!p.note && <Span>توضیح: {p.note}</Span>}
                     {item.done ? (
                       <Span type="defaultSemiBold" style={{ color: colors.income }}>
                         {item.done}
@@ -456,8 +540,12 @@ export default function AiChatPage() {
             <ActivityIndicator color={colors.tint} />
             <Span style={{ color: colors.muted }}>
               {voiceState === "recording"
-                ? "در حال ضبط… حرفت که تمام شد دکمهٔ توقف را بزن."
-                : "در حال تبدیل صدا به متن روی گوشی…"}
+                ? voiceMethod === "gemini"
+                  ? "در حال ضبط برای جمنای… حرفت که تمام شد دکمهٔ توقف را بزن."
+                  : "در حال ضبط… حرفت که تمام شد دکمهٔ توقف را بزن."
+                : voiceMethod === "gemini"
+                  ? "در حال ارسال صدا به جمنای و ساخت پیش‌نمایش…"
+                  : "در حال تبدیل صدا به متن روی گوشی…"}
             </Span>
           </View>
         )}
@@ -490,7 +578,7 @@ export default function AiChatPage() {
                   ? "توقف ضبط و تبدیل به متن"
                   : "ثبت صوتی"
               }
-              disabled={busy || voiceState === "transcribing"}
+              disabled={busy || voiceState === "processing"}
               onPress={toggleVoice}
               style={[
                 styles.sendBtn,
@@ -500,11 +588,11 @@ export default function AiChatPage() {
                   borderColor: colors.divider,
                   borderWidth: 1,
                   borderRadius: 999,
-                  opacity: busy || voiceState === "transcribing" ? 0.45 : 1,
+                  opacity: busy || voiceState === "processing" ? 0.45 : 1,
                 },
               ]}
             >
-              {voiceState === "transcribing" ? (
+              {voiceState === "processing" ? (
                 <ActivityIndicator color={colors.tint} />
               ) : (
                 <IconSymbol

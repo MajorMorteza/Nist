@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.util.Base64
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -20,6 +21,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.Executors
 import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
@@ -213,6 +216,55 @@ class TinyAsrModule(reactContext: ReactApplicationContext) :
                 promise.reject("TINYASR_TRANSCRIBE", "تشخیص صدا ناموفق بود: ${e.message}", e)
             }
         }
+    }
+
+    /**
+     * Stop recording and return the captured PCM as a base64 WAV file.
+     * Used only when the user explicitly selects Gemini online voice entry;
+     * the audio is not written to disk by this module.
+     */
+    @ReactMethod
+    fun stopRecordingAndGetAudioBase64(promise: Promise) {
+        val pcmBytes = try {
+            stopRecorder()
+        } catch (e: Exception) {
+            promise.reject("VOICE_RECORD", "توقف ضبط ناموفق بود: ${e.message}", e)
+            return
+        }
+        executor.execute {
+            try {
+                if (pcmBytes.size < 16000) { // < 0.5 s
+                    promise.resolve("")
+                    return@execute
+                }
+                promise.resolve(Base64.encodeToString(wavBytes(pcmBytes), Base64.NO_WRAP))
+            } catch (e: Exception) {
+                promise.reject("VOICE_RECORD", "آماده‌سازی فایل صوتی ناموفق بود: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun wavBytes(pcm: ByteArray): ByteArray {
+        val sampleRate = 16000
+        val channels = 1
+        val bitsPerSample = 16
+        val byteRate = sampleRate * channels * bitsPerSample / 8
+        val buffer = ByteBuffer.allocate(44 + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.put("RIFF".toByteArray(Charsets.US_ASCII))
+        buffer.putInt(36 + pcm.size)
+        buffer.put("WAVE".toByteArray(Charsets.US_ASCII))
+        buffer.put("fmt ".toByteArray(Charsets.US_ASCII))
+        buffer.putInt(16) // PCM fmt chunk size
+        buffer.putShort(1) // PCM
+        buffer.putShort(channels.toShort())
+        buffer.putInt(sampleRate)
+        buffer.putInt(byteRate)
+        buffer.putShort((channels * bitsPerSample / 8).toShort())
+        buffer.putShort(bitsPerSample.toShort())
+        buffer.put("data".toByteArray(Charsets.US_ASCII))
+        buffer.putInt(pcm.size)
+        buffer.put(pcm)
+        return buffer.array()
     }
 
     private fun wordsToText(jsonLines: String): String {

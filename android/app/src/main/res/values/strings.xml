@@ -1,5 +1,10 @@
 <resources>
   <string name="app_name">nist</string>
+  <string name="voice_entry_label">ثبت صوتی</string>
+  <string name="voice_entry_long_label">ثبت صوتی هزینه یا درآمد در نیست</string>
+  <string name="voice_entry_widget_subtitle">بگو، پیش‌نمایش را تأیید کن</string>
+  <string name="voice_entry_widget_description">شروع سریع ثبت صوتی هزینه یا درآمد</string>
+  <string name="voice_entry_tile_subtitle">هزینه یا درآمد را بگو</string>
   <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
 </resources>

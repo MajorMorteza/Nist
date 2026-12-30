@@ -11,6 +11,8 @@ import { NativeModules, PermissionsAndroid, Platform } from "react-native";
  */
 
 export const VOICE_ENABLED_KEY = "voice_asr_enabled";
+export const VOICE_METHOD_KEY = "voice_entry_method";
+export type VoiceMethod = "gemini" | "tinyasr";
 // Pinned to the tinyasr commit this build was verified against.
 const MODEL_BASE =
   "https://raw.githubusercontent.com/dkaraush/tinyasr/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0/models";
@@ -23,6 +25,7 @@ type TinyAsrNative = {
   deleteModel: (path: string) => Promise<boolean>;
   startRecording: () => Promise<boolean>;
   stopRecordingAndTranscribe: (path: string) => Promise<string>;
+  stopRecordingAndGetAudioBase64: () => Promise<string>;
   cancelRecording: () => Promise<boolean>;
   isRecording: () => Promise<boolean>;
 };
@@ -37,6 +40,23 @@ export async function loadVoiceEnabled(): Promise<boolean> {
 
 export async function saveVoiceEnabled(enabled: boolean): Promise<void> {
   await setSetting(VOICE_ENABLED_KEY, enabled ? "1" : "0");
+}
+
+/** Existing installs keep the private offline method until the user opts in. */
+export async function loadVoiceMethod(): Promise<VoiceMethod> {
+  return (await getSetting(VOICE_METHOD_KEY).catch(() => null)) === "gemini"
+    ? "gemini"
+    : "tinyasr";
+}
+
+export async function saveVoiceMethod(method: VoiceMethod): Promise<void> {
+  await setSetting(VOICE_METHOD_KEY, method);
+  logInfo(
+    "ثبت صوتی",
+    method === "gemini"
+      ? "روش ثبت صوتی جمنای (آنلاین) انتخاب شد."
+      : "روش ثبت صوتی tinyasr (آفلاین) انتخاب شد.",
+  );
 }
 
 const modelDir = () => `${FileSystem.documentDirectory}tinyasr/`;
@@ -125,14 +145,18 @@ export async function deleteModel(): Promise<void> {
   }
 }
 
-export async function ensureMicPermission(): Promise<boolean> {
+export async function ensureMicPermission(
+  method: VoiceMethod = "tinyasr",
+): Promise<boolean> {
   if (Platform.OS !== "android") return false;
   const granted = await PermissionsAndroid.request(
     PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
     {
       title: "دسترسی به میکروفون",
       message:
-        "برای ثبت صوتی هزینه، نیست به میکروفون نیاز دارد. صدا فقط روی همین گوشی و آفلاین به متن تبدیل می‌شود.",
+        method === "gemini"
+          ? "برای ثبت صوتی هزینه، نیست به میکروفون نیاز دارد. در روش جمنای، فایل صدا برای پردازش به سرور گوگل فرستاده می‌شود."
+          : "برای ثبت صوتی هزینه، نیست به میکروفون نیاز دارد. صدا فقط روی همین گوشی و آفلاین به متن تبدیل می‌شود.",
       buttonPositive: "اجازه می‌دم",
       buttonNegative: "نه",
     },
@@ -142,14 +166,21 @@ export async function ensureMicPermission(): Promise<boolean> {
   return ok;
 }
 
-export async function startVoiceRecording(): Promise<void> {
+export async function startVoiceRecording(
+  method: VoiceMethod = "tinyasr",
+): Promise<void> {
   if (!native) {
-    logError("ثبت صوتی", "کتابخانهٔ بومی tinyasr در این بیلد نیست.");
+    logError("ثبت صوتی", "ماژول بومی ضبط صدا در این بیلد نیست.");
     throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
   }
   try {
     await native.startRecording();
-    logInfo("ثبت صوتی", "ضبط صدا شروع شد.");
+    logInfo(
+      "ثبت صوتی",
+      method === "gemini"
+        ? "ضبط صدا برای جمنای شروع شد."
+        : "ضبط صدا برای tinyasr شروع شد.",
+    );
   } catch (e: any) {
     logError("ثبت صوتی", `شروع ضبط ناموفق بود: ${e?.message ?? e}`);
     throw e;
@@ -174,6 +205,27 @@ export async function stopVoiceAndTranscribe(): Promise<string> {
     return trimmed;
   } catch (e: any) {
     logError("ثبت صوتی", `تشخیص گفتار ناموفق بود: ${e?.message ?? e}`);
+    throw e;
+  }
+}
+
+/** Stop recording and return base64 WAV audio for the Gemini request. */
+export async function stopVoiceRecordingForGemini(): Promise<string> {
+  if (!native?.stopRecordingAndGetAudioBase64) {
+    logError("ثبت صوتی جمنای", "ماژول بومی ضبط صدا در این بیلد نیست.");
+    throw new Error("ثبت صوتی در این نسخه در دسترس نیست.");
+  }
+  try {
+    const audio = await native.stopRecordingAndGetAudioBase64();
+    logInfo(
+      "ثبت صوتی جمنای",
+      audio
+        ? "ضبط تمام و فایل صوتی برای ارسال آماده شد."
+        : "ضبط خیلی کوتاه بود و فایل صوتی ساخته نشد.",
+    );
+    return audio ?? "";
+  } catch (e: any) {
+    logError("ثبت صوتی جمنای", `آماده‌سازی صدا ناموفق بود: ${e?.message ?? e}`);
     throw e;
   }
 }

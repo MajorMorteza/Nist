@@ -1,7 +1,7 @@
 import { NativeModules } from "react-native";
 import moment from "jalali-moment";
 
-import { logError, logInfo } from "@/hooks/appLog";
+import { logError, logInfo, sanitizeLogText } from "@/hooks/appLog";
 import { getSetting } from "@/hooks/DB/actions/getSetting";
 import { setSetting } from "@/hooks/DB/actions/setSetting";
 import { getDbConnection } from "@/hooks/DB/helpers";
@@ -318,6 +318,167 @@ export async function askAssistant(
     ],
     true,
   );
+}
+
+export interface GeminiVoiceResult {
+  transcript: string;
+  proposal: TransactionProposal | null;
+  message?: string;
+}
+
+function providerErrorDetail(body: string): string {
+  try {
+    const json = JSON.parse(body);
+    const detail =
+      json?.error?.message ?? json?.error?.status ?? json?.message ?? "";
+    return sanitizeLogText(String(detail)).slice(0, 240);
+  } catch {
+    return sanitizeLogText(body).slice(0, 240);
+  }
+}
+
+async function geminiVoiceSettings(): Promise<{ settings: AiSettings; key: string }> {
+  const settings = await loadAiSettings();
+  if (settings.provider !== "gemini") {
+    throw new AiError(
+      "برای ثبت صوتی جمنای، ارائه‌دهندهٔ دستیار باید Google Gemini باشد. از تنظیمات ← دستیار هوش مصنوعی، Gemini را انتخاب و کلید و مدل را تنظیم کن؛ یا روش tinyasr آفلاین را انتخاب کن.",
+    );
+  }
+  if (!settings.model.trim()) {
+    throw new AiError(
+      "مدل جمنای انتخاب نشده است. از تنظیمات ← دستیار هوش مصنوعی یک مدل Gemini انتخاب کن.",
+    );
+  }
+  const key = await getAiKey("gemini");
+  if (!key) {
+    throw new AiError(
+      "کلید Gemini ذخیره نشده است. از تنظیمات ← دستیار هوش مصنوعی کلید رایگان Gemini را از aistudio.google.com/apikey بگیر و وارد کن؛ یا روش tinyasr آفلاین را انتخاب کن.",
+    );
+  }
+  return { settings, key };
+}
+
+/** Validate Gemini provider/key/model before recording starts. */
+export async function ensureGeminiVoiceReady(): Promise<void> {
+  await geminiVoiceSettings();
+}
+
+/**
+ * Send one recorded WAV clip to Gemini with the user's own key/model and
+ * ask for a structured transaction proposal. Audio leaves the phone only
+ * in this explicitly selected online method; the result still needs the
+ * user's confirmation in the chat preview before anything is recorded.
+ */
+export async function askGeminiVoiceTransaction(
+  audioBase64: string,
+): Promise<GeminiVoiceResult> {
+  const { settings, key } = await geminiVoiceSettings();
+  const today = moment().format("YYYY-MM-DD");
+  const prompt =
+    "تو موتور ثبت صوتی تراکنش در برنامهٔ مالی فارسی نیست هستی. فایل صوتی فارسی کاربر را بشنو و فقط یک JSON معتبر برگردان، بدون هیچ متن یا Markdown دیگری. " +
+    "اگر تراکنش مالی مشخص است: " +
+    '{"action":"transaction","transcript":"متن دقیق شنیده‌شده","type":"spending"|"income","amount":عدد صحیح تومان,"category":"دسته‌بندی کوتاه فارسی","destination":"مقصد درآمد یا خالی","date":"YYYY-MM-DD","note":"توضیح کوتاه فارسی"} ' +
+    "اگر مبلغ یا تراکنش مشخص نیست: " +
+    '{"action":"none","transcript":"متن دقیق شنیده‌شده","message":"پرسش کوتاه فارسی برای روشن شدن مبلغ یا نوع تراکنش"} ' +
+    `تاریخ امروز ${today} است؛ «امروز/دیروز/پریروز» را نسبت به همین تاریخ حساب کن و اگر تاریخی گفته نشد امروز را بگذار. ` +
+    "مبلغ را به تومان بده: «پنجاه هزار تومن» یعنی 50000، «پنجاه میلیون تومن» یعنی 50000000، و در گفتار روزمرهٔ هزینه «پنجاه تومن» معمولاً یعنی 50000 تومان مگر اینکه زمینه مبلغ خیلی کوچک را روشن کند. ریال را تقسیم بر ۱۰ کن. " +
+    "دسته را از موضوع بفهم؛ مثلاً ناهار/رستوران ← خوراک، تاکسی/بنزین ← حمل‌ونقل، حقوق ← حقوق. چیزی از خودت نساز.";
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  logInfo("ثبت صوتی جمنای", "ارسال صدا به جمنای شروع شد.");
+  try {
+    const res = await fetch(endpoint(settings), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: "audio/wav", data: audioBase64 } },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+        },
+      }),
+      signal: controller.signal,
+    });
+    const body = await res.text();
+    if (!res.ok) {
+      const detail = providerErrorDetail(body);
+      logError(
+        "ثبت صوتی جمنای",
+        `جمنای خطای HTTP ${res.status} برگرداند${detail ? `: ${detail}` : ""}`,
+      );
+      const hint =
+        res.status === 401 || res.status === 403
+          ? "کلید Gemini را بررسی کن."
+          : res.status === 404
+            ? "مدل انتخاب‌شده پیدا نشد؛ مدل دیگری انتخاب کن."
+            : res.status === 429
+              ? "سهمیه یا محدودیت نرخ جمنای تمام شده؛ کمی صبر کن یا مدل سبک‌تری انتخاب کن."
+              : res.status >= 500
+                ? "سرور جمنای موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."
+                : "تنظیمات دستیار را بررسی کن.";
+      throw new AiError(
+        `ثبت صوتی جمنای ناموفق بود (کد ${res.status}). ${hint}${detail ? ` پیام جمنای: ${detail}` : ""}`,
+      );
+    }
+    let json: any;
+    try {
+      json = JSON.parse(body);
+    } catch {
+      logError("ثبت صوتی جمنای", "پاسخ جمنای خوانا نبود.");
+      throw new AiError("پاسخ جمنای خوانا نبود؛ دوباره تلاش کن.");
+    }
+    const text = extractText("gemini", json);
+    if (!text) {
+      logError("ثبت صوتی جمنای", "جمنای پاسخ خالی برگرداند.");
+      throw new AiError("جمنای پاسخ خالی برگرداند؛ واضح‌تر و نزدیک‌تر به گوشی بگو.");
+    }
+    let parsed: any = null;
+    try {
+      const start = text.indexOf("{");
+      const end = text.lastIndexOf("}");
+      if (start >= 0 && end > start) parsed = JSON.parse(text.slice(start, end + 1));
+    } catch {
+      parsed = null;
+    }
+    const transcript = String(parsed?.transcript ?? "").trim().slice(0, 500);
+    const proposal = parseModelProposal(text);
+    logInfo(
+      "ثبت صوتی جمنای",
+      proposal
+        ? "جمنای پیش‌نمایش تراکنش برگرداند."
+        : "جمنای تراکنش مشخصی برنگرداند.",
+    );
+    return {
+      transcript,
+      proposal,
+      message:
+        typeof parsed?.message === "string"
+          ? parsed.message.trim().slice(0, 300)
+          : undefined,
+    };
+  } catch (e: any) {
+    if (e instanceof AiError) throw e;
+    if (e?.name === "AbortError") {
+      logError("ثبت صوتی جمنای", "پاسخ جمنای زمان‌بر شد (timeout).");
+      throw new AiError("پاسخ جمنای خیلی طول کشید؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
+    }
+    logError("ثبت صوتی جمنای", "اتصال به جمنای برقرار نشد.");
+    throw new AiError("اتصال به جمنای برقرار نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.");
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function testAssistantConnection(

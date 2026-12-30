@@ -1,5 +1,10 @@
 # Changes
 
+## nist 0.0.10 (9 Dey 1405)
+
+- Gemini online voice entry beside tinyasr offline: Settings → «ثبت صوتی آزمایشی» lets the user choose «جمنای (آنلاین)» or «tinyasr (آفلاین)». In Gemini mode the recorded WAV clip is sent inline to Gemini with the user's own key/model and the structured result (amount/type/category/destination/date/note) enters the same transaction preview/confirm flow; nothing is recorded without confirmation. Clear Persian errors when the provider is not Gemini or key/model is missing. Local log records Gemini voice events with HTTP status only — no amounts, transaction text or API keys
+- Quick voice entry without opening nist first: home-screen widget «ثبت صوتی», Quick Settings tile and app shortcut all deep-link to the assistant recording flow with the selected method; setup guide added to voice settings
+
 ## nist 0.0.9 (9 Dey 1405)
 
 - Fix experimental voice entry failing on device with «کتابخانهٔ بومی tinyasr در این بیلد نیست»: `libtinyasr.so` has no DT_SONAME, so linking the JNI bridge by full path recorded the build-machine path as DT_NEEDED and Android could not find the library on the phone. The bridge now links by name (`-l:libtinyasr.so`, DT_NEEDED = `libtinyasr.so`), `tinyasr` is loaded before the bridge, and R8 keep rules protect the JNI class/methods

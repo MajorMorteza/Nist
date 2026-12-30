@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice_entry"
+        android:enabled="true"
+        android:icon="@drawable/ic_voice_mic"
+        android:shortcutShortLabel="@string/voice_entry_label"
+        android:shortcutLongLabel="@string/voice_entry_long_label">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nist://ai?voice=1"
+            android:targetPackage="com.nist.app"
+            android:targetClass="com.nist.app.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

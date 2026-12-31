@@ -1,5 +1,9 @@
 # Changes
 
+## nist 0.0.15 (10 Dey 1405)
+
+- Fix three offline voice-entry parser mistakes found by testing realistic spoken sentences: «و نیم» after a scale is no longer dropped («یک میلیون و نیم حقوق گرفتم» = ۱٬۵۰۰٬۰۰۰, «۲ میلیون و نیم» = ۲٬۵۰۰٬۰۰۰, and «نیم» no longer leaks into the category); a quantity/unit/weekday number no longer wins over the real amount («دو تا نون خریدم پنجاه هزار تومن» = ۵۰٬۰۰۰ not ۲, «سه شنبه پنجاه هزار تومن بنزین زدم» = ۵۰٬۰۰۰ not ۳ — a number with هزار/میلیون or a currency word is preferred); and the verb decides income vs spending («حقوق کارگر رو دادم پنج میلیون تومن» is spending, «حقوق گرفتم» stays income)
+
 ## nist 0.0.14 (10 Dey 1405)
 
 - Fix the first-run interactive tour appearing over the welcome name-entry screen («سلام! اسمت چیه؟»): the tour auto-started from the root layout as soon as the app opened, before onboarding. It now auto-starts only after a name is saved and the user is on the Home screen, so a first run is welcome → name → Home → tour, and the tour never covers the name entry. Re-running it from Settings → «راهنما» is unchanged

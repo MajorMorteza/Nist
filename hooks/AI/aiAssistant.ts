@@ -661,9 +661,13 @@ function parseFaNumberWords(
   while (i < tokens.length) {
     const tok = tokens[i];
     if (tok === "و" && consumed) {
-      // «و» only continues the number if a number word follows.
+      // «و» only continues the number if a number word follows
+      // («یک میلیون و نیم», «یک میلیون و پانصد هزار»).
       const after = tokens[i + 1];
-      if (after !== undefined && (after in FA_ONES || after in FA_SCALES)) {
+      if (
+        after !== undefined &&
+        (after in FA_ONES || after in FA_SCALES || after === "نیم")
+      ) {
         i += 1;
         continue;
       }
@@ -686,9 +690,16 @@ function parseFaNumberWords(
       continue;
     }
     if (tok === "نیم" && tokens[i + 1] in FA_SCALES) {
+      // «نیم میلیون» = ۵۰۰٬۰۰۰
       total += FA_SCALES[tokens[i + 1]] / 2;
       consumed = true;
       i += 2;
+      continue;
+    }
+    if (tok === "نیم" && consumed && lastScale !== Infinity) {
+      // «یک میلیون و نیم» = ۱٬۵۰۰٬۰۰۰ — half of the last scale spoken.
+      total += lastScale / 2;
+      i += 1;
       continue;
     }
     break;
@@ -710,22 +721,35 @@ export function parseLocalProposal(raw: string): TransactionProposal | null {
   let amountSpan: [number, number] | null = null; // token range consumed by amount
   let colloquial = false;
 
-  for (let i = 0; i < tokens.length && amount === null; i += 1) {
+  // Collect every number candidate, then prefer the real amount: a number
+  // carrying a scale («هزار»/«میلیون») or followed by a currency word beats
+  // a bare quantity/unit/weekday number («دو تا نون خریدم پنجاه هزار تومن»
+  // is ۵۰٬۰۰۰, not ۲; «سه شنبه پنجاه هزار تومن بنزین زدم» is ۵۰٬۰۰۰, not ۳).
+  const candidates: { value: number; span: [number, number]; strong: boolean }[] =
+    [];
+  for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i];
     const digitMatch = tok.match(/^(\d+(?:\.\d+)?)$/);
     if (digitMatch) {
       let value = parseFloat(digitMatch[1]);
       let next = i + 1;
-      // «۵۰ هزار» / «۲ میلیون و ۵۰۰ هزار» style digit + scale phrases.
+      // «۵۰ هزار» / «۲ میلیون و ۵۰۰ هزار» / «۲ میلیون و نیم» digit + scale.
       if (tokens[next] in FA_SCALES) {
-        let total = value * FA_SCALES[tokens[next]];
+        let lastScale = FA_SCALES[tokens[next]];
+        let total = value * lastScale;
         next += 1;
         while (
           tokens[next] === "و" &&
           tokens[next + 1] !== undefined &&
           (/^\d+(?:\.\d+)?$/.test(tokens[next + 1]) ||
-            tokens[next + 1] in FA_ONES)
+            tokens[next + 1] in FA_ONES ||
+            tokens[next + 1] === "نیم")
         ) {
+          if (tokens[next + 1] === "نیم") {
+            total += lastScale / 2;
+            next += 2;
+            continue;
+          }
           const part = /^\d/.test(tokens[next + 1])
             ? { value: parseFloat(tokens[next + 1]), next: next + 2 }
             : parseFaNumberWords(tokens, next + 1);
@@ -733,7 +757,8 @@ export function parseLocalProposal(raw: string): TransactionProposal | null {
           let partValue = part.value;
           let partNext = part.next;
           if (tokens[partNext] in FA_SCALES) {
-            partValue *= FA_SCALES[tokens[partNext]];
+            lastScale = FA_SCALES[tokens[partNext]];
+            partValue *= lastScale;
             partNext += 1;
           }
           total += partValue;
@@ -741,18 +766,30 @@ export function parseLocalProposal(raw: string): TransactionProposal | null {
         }
         value = total;
       }
-      amount = value;
-      amountSpan = [i, next];
-      break;
+      if (value > 0) {
+        const strong =
+          tokens.slice(i, next).some((t) => t in FA_SCALES) ||
+          ["تومان", "تومن", "ریال"].includes(tokens[next]);
+        candidates.push({ value, span: [i, next], strong });
+      }
+      i = next - 1;
+      continue;
     }
     if (tok in FA_ONES || tok in FA_SCALES || tok === "نیم") {
       const parsed = parseFaNumberWords(tokens, i);
       if (parsed && parsed.value > 0) {
-        amount = parsed.value;
-        amountSpan = [i, parsed.next];
-        break;
+        const strong =
+          tokens.slice(i, parsed.next).some((t) => t in FA_SCALES) ||
+          ["تومان", "تومن", "ریال"].includes(tokens[parsed.next]);
+        candidates.push({ value: parsed.value, span: [i, parsed.next], strong });
+        i = parsed.next - 1;
       }
     }
+  }
+  const chosen = candidates.find((c) => c.strong) ?? candidates[0];
+  if (chosen) {
+    amount = chosen.value;
+    amountSpan = chosen.span;
   }
   if (amount === null || !amountSpan || amount <= 0) return null;
 
@@ -769,9 +806,16 @@ export function parseLocalProposal(raw: string): TransactionProposal | null {
   amount = Math.round(amount);
   if (!amount || amount <= 0) return null;
 
+  // The verb decides the type: «حقوق کارگر رو دادم» is spending even though
+  // «حقوق» appears; «حقوق گرفتم» is income. Expense verbs win over income
+  // nouns, income words only count when no expense verb is present.
+  const expenseVerbs = /(دادم|پرداخت|خریدم|خرج کردم|خرج شد|هزینه کردم)/;
   const incomeWords =
     /(حقوق|درآمد|گرفتم|واریز|دریافت|فروختم|پول اومد|پول آمد|پول اومده|دستمزد|یارانه)/;
-  const type = incomeWords.test(normalized) ? "income" : "spending";
+  const type =
+    !expenseVerbs.test(normalized) && incomeWords.test(normalized)
+      ? "income"
+      : "spending";
 
   let date = moment().format("YYYY-MM-DD");
   if (/(پریروز)/.test(normalized))

@@ -130,8 +130,8 @@ android {
         applicationId 'com.nist.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 15
-        versionName "0.0.14"
+        versionCode 16
+        versionName "0.0.15"
 
         // tinyasr native library is built for arm64-v8a only
         ndk {

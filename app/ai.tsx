@@ -49,7 +49,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 type ChatItem =
   | { kind: "msg"; id: number; role: "user" | "assistant"; text: string }
   | { kind: "proposal"; id: number; proposal: TransactionProposal; done?: string }
-  | { kind: "consent"; id: number; question: string; summary: string; done?: string };
+  | { kind: "consent"; id: number; question: string; summary: string; done?: string }
+  | { kind: "voiceFallback"; id: number; text: string; done?: string };
 
 const CHIPS = [
   "۵۰ هزار تومن ناهار",
@@ -82,6 +83,13 @@ export default function AiChatPage() {
   const [voiceSettingsReady, setVoiceSettingsReady] = useState(false);
   const [appLocked, setAppLocked] = useState(isAppLocked());
   useEffect(() => subscribeAppLocked(setAppLocked), []);
+  const [confirmingIds, setConfirmingIds] = useState<ReadonlySet<number>>(
+    new Set(),
+  );
+  // Synchronous guards: a double tap must never record/send twice, even
+  // before React re-renders the disabled state.
+  const confirmingRef = useRef<Set<number>>(new Set());
+  const actedRef = useRef<Set<number>>(new Set());
   const autoVoiceStartedRef = useRef(false);
   const idRef = useRef(2);
   const scrollRef = useRef<ScrollView>(null);
@@ -249,7 +257,22 @@ export default function AiChatPage() {
           });
           return;
         }
-        await send(text);
+        // tinyasr is fully offline: the transcript is parsed on-device and
+        // never sent to the AI provider unless the user explicitly chooses
+        // that in the fallback card below.
+        push({ kind: "msg", id: nextId(), role: "user", text });
+        const local = parseLocalProposal(text);
+        if (local) {
+          push({
+            kind: "msg",
+            id: nextId(),
+            role: "assistant",
+            text: "این پیش‌نمایش رو آفلاین و روی همین گوشی از حرفت ساختم؛ چیزی آنلاین فرستاده نشد. قبل از ثبت بررسیش کن.",
+          });
+          push({ kind: "proposal", id: nextId(), proposal: local });
+        } else {
+          push({ kind: "voiceFallback", id: nextId(), text });
+        }
       } catch (e: any) {
         setVoiceState("idle");
         push({
@@ -328,6 +351,11 @@ export default function AiChatPage() {
   }, [params.voice, voiceSettingsReady, voiceEnabled, appLocked]);
 
   async function confirmProposal(item: Extract<ChatItem, { kind: "proposal" }>) {
+    // Lock from the first tap until recording finishes: double-tapping
+    // «تأیید و ثبت» must not create a duplicate transaction.
+    if (item.done || confirmingRef.current.has(item.id)) return;
+    confirmingRef.current.add(item.id);
+    setConfirmingIds(new Set(confirmingRef.current));
     const p = item.proposal;
     try {
       if (p.type === "spending") {
@@ -354,24 +382,35 @@ export default function AiChatPage() {
         ),
       );
     } catch {
-      setItems((prev) =>
-        prev.map((i) =>
-          i.id === item.id && i.kind === "proposal"
-            ? { ...i, done: "ثبت نشد؛ دوباره تلاش کن." }
-            : i,
-        ),
-      );
+      // Leave the preview actionable so the user can really retry.
+      push({
+        kind: "msg",
+        id: nextId(),
+        role: "assistant",
+        text: "ثبت نشد؛ پیش‌نمایش هنوز هست، دوباره «تأیید و ثبت» را بزن.",
+      });
+    } finally {
+      confirmingRef.current.delete(item.id);
+      setConfirmingIds(new Set(confirmingRef.current));
     }
   }
 
   const markDone = (id: number, done: string) =>
     setItems((prev) =>
       prev.map((i) =>
-        i.id === id && (i.kind === "proposal" || i.kind === "consent")
+        i.id === id &&
+        (i.kind === "proposal" || i.kind === "consent" || i.kind === "voiceFallback")
           ? { ...i, done }
           : i,
       ),
     );
+
+  /** Run an action at most once per card (consent / voice-fallback buttons). */
+  const actOnce = (id: number, action: () => void) => {
+    if (actedRef.current.has(id)) return;
+    actedRef.current.add(id);
+    action();
+  };
 
   return (
     <Mother _Hpadding={18}>
@@ -464,16 +503,102 @@ export default function AiChatPage() {
                       </Span>
                     ) : (
                       <View style={styles.row}>
-                        <PressableScale onPress={() => confirmProposal(item)}>
-                          <View style={[styles.primaryBtn, { backgroundColor: colors.mustard, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                        <PressableScale
+                          accessibilityLabel="تأیید و ثبت"
+                          onPress={() => confirmProposal(item)}
+                        >
+                          <View
+                            style={[
+                              styles.primaryBtn,
+                              {
+                                backgroundColor: colors.mustard,
+                                borderRadius: Math.min(colors.radiusControl, 18),
+                                opacity: confirmingIds.has(item.id) ? 0.45 : 1,
+                              },
+                            ]}
+                          >
                             <Span type="defaultBold" style={{ color: colors.onMustard }}>
-                              تأیید و ثبت
+                              {confirmingIds.has(item.id)
+                                ? "در حال ثبت…"
+                                : "تأیید و ثبت"}
                             </Span>
                           </View>
                         </PressableScale>
-                        <PressableScale onPress={() => markDone(item.id, "لغو شد؛ چیزی ثبت نشد.")}>
-                          <View style={[styles.ghostBtn, { borderColor: colors.divider, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                        <PressableScale
+                          accessibilityLabel="لغو"
+                          onPress={() => {
+                            if (confirmingRef.current.has(item.id)) return;
+                            markDone(item.id, "لغو شد؛ چیزی ثبت نشد.");
+                          }}
+                        >
+                          <View
+                            style={[
+                              styles.ghostBtn,
+                              {
+                                borderColor: colors.divider,
+                                borderRadius: Math.min(colors.radiusControl, 18),
+                                opacity: confirmingIds.has(item.id) ? 0.45 : 1,
+                              },
+                            ]}
+                          >
                             <Span type="defaultSemiBold">لغو</Span>
+                          </View>
+                        </PressableScale>
+                      </View>
+                    )}
+                  </AcrylicCard>
+                </Reveal>
+              );
+            }
+            if (item.kind === "voiceFallback") {
+              return (
+                <Reveal key={item.id} index={1}>
+                  <AcrylicCard style={styles.card}>
+                    <Span type="defaultBold">
+                      از متن صدا مبلغ مشخصی درنیامد
+                    </Span>
+                    <Span style={{ color: colors.muted }}>
+                      متن تشخیص‌داده‌شده روی گوشی ماند و جایی فرستاده نشد:
+                    </Span>
+                    <Span>«{item.text}»</Span>
+                    {item.done ? (
+                      <Span type="defaultSemiBold">{item.done}</Span>
+                    ) : (
+                      <View style={styles.row}>
+                        <PressableScale
+                          accessibilityLabel="ویرایش متن"
+                          onPress={() =>
+                            actOnce(item.id, () => {
+                              setInput(item.text);
+                              markDone(
+                                item.id,
+                                "متن در کادر پیام گذاشته شد؛ ویرایشش کن و بفرست.",
+                              );
+                            })
+                          }
+                        >
+                          <View style={[styles.primaryBtn, { backgroundColor: colors.mustard, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                            <Span type="defaultBold" style={{ color: colors.onMustard }}>
+                              ویرایش متن
+                            </Span>
+                          </View>
+                        </PressableScale>
+                        <PressableScale
+                          accessibilityLabel="ارسال به هوش مصنوعی"
+                          onPress={() =>
+                            actOnce(item.id, () => {
+                              markDone(
+                                item.id,
+                                "با انتخاب خودت متن برای هوش مصنوعی فرستاده شد.",
+                              );
+                              void runAsk(item.text);
+                            })
+                          }
+                        >
+                          <View style={[styles.ghostBtn, { borderColor: colors.divider, borderRadius: Math.min(colors.radiusControl, 18) }]}>
+                            <Span type="defaultSemiBold">
+                              ارسال به هوش مصنوعی
+                            </Span>
                           </View>
                         </PressableScale>
                       </View>
@@ -496,10 +621,12 @@ export default function AiChatPage() {
                   ) : (
                     <View style={styles.row}>
                       <PressableScale
-                        onPress={async () => {
-                          markDone(item.id, "اجازه دادی؛ خلاصه فرستاده شد.");
-                          await runAsk(item.question, item.summary);
-                        }}
+                        onPress={() =>
+                          actOnce(item.id, () => {
+                            markDone(item.id, "اجازه دادی؛ خلاصه فرستاده شد.");
+                            void runAsk(item.question, item.summary);
+                          })
+                        }
                       >
                         <View style={[styles.primaryBtn, { backgroundColor: colors.mustard, borderRadius: Math.min(colors.radiusControl, 18) }]}>
                           <Span type="defaultBold" style={{ color: colors.onMustard }}>
@@ -507,7 +634,13 @@ export default function AiChatPage() {
                           </Span>
                         </View>
                       </PressableScale>
-                      <PressableScale onPress={() => markDone(item.id, "اجازه ندادی؛ چیزی فرستاده نشد.")}>
+                      <PressableScale
+                        onPress={() =>
+                          actOnce(item.id, () =>
+                            markDone(item.id, "اجازه ندادی؛ چیزی فرستاده نشد."),
+                          )
+                        }
+                      >
                         <View style={[styles.ghostBtn, { borderColor: colors.divider, borderRadius: Math.min(colors.radiusControl, 18) }]}>
                           <Span type="defaultSemiBold">نه</Span>
                         </View>

@@ -19,8 +19,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  *
  * - On cold start, children are not rendered until the lock is opened,
  *   so no financial screen (or widget voice recording) runs behind it.
- * - Returning from the background re-locks after a short grace period;
- *   the already-mounted app stays underneath the lock overlay.
+ * - Going to the background immediately covers the financial screen with
+ *   an opaque privacy cover (also hides it in the recents snapshot), and
+ *   returning past the grace period swaps the cover for the lock
+ *   synchronously — the financial screen is never visible for a frame.
  * - Wrong PINs get a growing delay. The PIN is never logged.
  */
 
@@ -32,6 +34,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>("checking");
+  const [covered, setCovered] = useState(false);
   const [everUnlocked, setEverUnlocked] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -47,6 +50,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const biometricTriedRef = useRef(false);
   const phaseRef = useRef<Phase>("checking");
   phaseRef.current = phase;
+  // Last known lock-enabled state, so background/return handling can cover
+  // and re-lock synchronously without waiting for a storage read.
+  const lockEnabledRef = useRef(false);
 
   const unlock = useCallback((how: string) => {
     failuresRef.current = 0;
@@ -73,7 +79,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const refreshConfig = useCallback(async () => {
     const config = await loadAppLockConfig().catch(() => null);
     if (!config?.enabled) {
+      lockEnabledRef.current = false;
       setBiometricEnabled(false);
+      setCovered(false);
       if (phaseRef.current !== "unlocked") {
         setPhase("unlocked");
         setEverUnlocked(true);
@@ -81,6 +89,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       }
       return false;
     }
+    lockEnabledRef.current = true;
     setBiometricEnabled(config.biometric);
     setPinLength(config.pinLength);
     if (config.biometric) {
@@ -108,28 +117,43 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-lock when returning from the background past the grace period.
+  // Cover immediately on background; re-lock synchronously on return past
+  // the grace period so the financial screen never flashes for a frame.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "background") {
         backgroundAtRef.current = Date.now();
+        if (lockEnabledRef.current && phaseRef.current === "unlocked") {
+          setCovered(true);
+          setAppLockedState(true);
+        }
         return;
       }
       if (state !== "active") return;
       const since = backgroundAtRef.current;
       backgroundAtRef.current = null;
-      if (since == null || Date.now() - since < RELOCK_GRACE_MS) return;
       if (phaseRef.current !== "unlocked") return;
-      void (async () => {
-        if (await refreshConfig()) {
-          biometricTriedRef.current = false;
-          setPin("");
-          setMessage("");
-          setPhase("locked");
-          setAppLockedState(true);
-          logInfo("قفل برنامه", "برنامه پس از برگشت از پس‌زمینه قفل شد.");
-        }
-      })();
+      const pastGrace =
+        since != null && Date.now() - since >= RELOCK_GRACE_MS;
+      if (pastGrace && lockEnabledRef.current) {
+        // Synchronous: cover is already up, swap it for the lock now,
+        // before any financial content can render. Config refresh only
+        // updates biometric/PIN-length (or unlocks if lock was disabled).
+        biometricTriedRef.current = false;
+        setPin("");
+        setMessage("");
+        setPhase("locked");
+        setCovered(false);
+        setAppLockedState(true);
+        logInfo("قفل برنامه", "برنامه پس از برگشت از پس‌زمینه قفل شد.");
+        void refreshConfig();
+        return;
+      }
+      // Within grace: uncover and re-check config (lock may have been
+      // enabled/disabled in settings while we were away).
+      setCovered(false);
+      setAppLockedState(false);
+      void refreshConfig();
     });
     return () => sub.remove();
   }, [refreshConfig]);
@@ -198,6 +222,19 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.fill}>
       {(everUnlocked || phase === "unlocked") && children}
+      {covered && phase !== "locked" && (
+        <View
+          style={[styles.lock, { backgroundColor: colors.background }]}
+          accessibilityLabel="نیست"
+        >
+          <Image
+            source={require("../assets/images/logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="لوگوی نیست"
+          />
+        </View>
+      )}
       {phase === "locked" && (
         <View
           style={[

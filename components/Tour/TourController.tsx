@@ -1,7 +1,8 @@
 import { Colors } from "@/constants/Colors";
 import { getSetting, setSetting } from "@/hooks/DB";
+import { useUserName } from "@/hooks/useUserName";
 import {useColorScheme, useColors } from "@/hooks/useColorScheme";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import {
   createContext,
   useCallback,
@@ -114,10 +115,20 @@ export function InteractiveTourProvider({ children }: { children: ReactNode }) {
  */
 function TourRunner({ children }: { children: ReactNode }) {
   const { start } = useTour();
+  const pathname = usePathname();
+  const { name, loaded: nameLoaded } = useUserName();
   // جلوگیری از اجرای دوباره در صورت رندر مجدد افکت.
   const autoStartHandled = useRef(false);
 
   useEffect(() => {
+    // تور خودکار فقط روی صفحهٔ خانه و بعد از وارد کردن اسم شروع می‌شود؛
+    // روی صفحهٔ آغازین «سلام! اسمت چیه؟» نباید بیاید. تا وقتی اسم ذخیره
+    // نشده یا کاربر روی خانه نیست، صبر می‌کنیم و با رسیدن به خانه
+    // (مثلاً بلافاصله بعد از «شروع کنیم») همین افکت دوباره اجرا می‌شود.
+    if (autoStartHandled.current) return;
+    if (!nameLoaded || !name) return;
+    if (pathname !== "/home") return;
+
     let isMounted = true;
 
     getSetting(TOUR_SETTING_KEY).then((seen) => {
@@ -130,7 +141,7 @@ function TourRunner({ children }: { children: ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, [start]);
+  }, [start, pathname, name, nameLoaded]);
 
   const startInteractiveTour = useCallback(() => {
     // صفحه راهنما روی تب‌ها باز می‌شود؛ اول برمی‌گردیم تا تب‌های

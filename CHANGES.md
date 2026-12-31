@@ -1,5 +1,16 @@
 # Changes
 
+## nist 0.0.14 (10 Dey 1405)
+
+- Fix the first-run interactive tour appearing over the welcome name-entry screen («سلام! اسمت چیه؟»): the tour auto-started from the root layout as soon as the app opened, before onboarding. It now auto-starts only after a name is saved and the user is on the Home screen, so a first run is welcome → name → Home → tour, and the tour never covers the name entry. Re-running it from Settings → «راهنما» is unchanged
+- Saving the entered name now retries once if the settings write fails, so the welcome screen does not come back on the next launch because of a transient database error
+
+## nist 0.0.13 (10 Dey 1405)
+
+- tinyasr voice entry is now truly offline end to end: the transcript is parsed on-device by a local Persian parser (digits and spoken number words, e.g. «پنجاه هزار تومن ناهار», colloquial «پنجاه تومن» = ۵۰٬۰۰۰ تومان, income/expense, category, امروز/دیروز/پریروز) into the same confirm preview. Nothing is sent to the AI provider unless the user explicitly taps «ارسال به هوش مصنوعی» on the fallback card shown when no amount could be parsed (raw transcript shown there, with an edit option). Gemini online voice entry is unchanged
+- Double-tapping «تأیید و ثبت» can no longer record a transaction twice: the preview buttons lock synchronously from the first tap until recording finishes (cancel included); consent and voice-fallback cards act at most once. A failed recording leaves the preview actionable for a real retry
+- App lock warm return: going to the background immediately covers the financial screen with an opaque privacy cover (also in the recents snapshot), and returning after the 30 s grace swaps the cover for the lock synchronously, so the financial screen never flashes for a frame
+
 ## nist 0.0.12 (9 Dey 1405)
 
 - Settings reorganized into four groups agreed with Morteza: «دستیار و ثبت صوتی» (AI assistant key/model, voice entry method and Persian model), «ظاهر و ویجت» (style/palette/light-dark/animations, widget & Quick Settings guide on its own page), «داده‌ها و امنیت» (backup/restore, app lock & fingerprint, categories, reminders) and «درباره» (version, local logs, help, privacy, licenses). Summary card on top (logo, user name, version, lock and voice-entry status chips) plus settings search across every item. All previous sub-pages keep their routes; nothing was removed

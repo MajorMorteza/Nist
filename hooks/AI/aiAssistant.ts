@@ -629,33 +629,176 @@ export function parseModelProposal(text: string): TransactionProposal | null {
   }
 }
 
-/** Local fallback parser for clear Persian amounts, e.g. «۵۰ هزار تومن ناهار». */
+/**
+ * Local Persian transaction parser — fully on-device, no network.
+ * Understands digits («۵۰ هزار تومن») and spoken number words
+ * («پنجاه هزار تومن ناهار», «یک میلیون و پانصد هزار تومان حقوق گرفتم»,
+ * colloquial «پنجاه تومن» = ۵۰٬۰۰۰ تومان). Used for tinyasr voice entry so
+ * the transcript never leaves the phone unless the user explicitly asks.
+ */
+const FA_ONES: Record<string, number> = {
+  صفر: 0, یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6, هفت: 7,
+  هشت: 8, نه: 9, ده: 10, یازده: 11, دوازده: 12, سیزده: 13, چهارده: 14,
+  پانزده: 15, شانزده: 16, هفده: 17, هجده: 18, نوزده: 19, بیست: 20,
+  سی: 30, چهل: 40, پنجاه: 50, شصت: 60, هفتاد: 70, هشتاد: 80, نود: 90,
+  صد: 100, یکصد: 100, دویست: 200, سیصد: 300, چهارصد: 400, پانصد: 500,
+  ششصد: 600, هفتصد: 700, هشتصد: 800, نهصد: 900,
+};
+const FA_SCALES: Record<string, number> = {
+  هزار: 1_000, میلیون: 1_000_000, میلیارد: 1_000_000_000,
+};
+
+/** Parse a Persian number-word phrase starting at tokens[i]; returns value + next index. */
+function parseFaNumberWords(
+  tokens: string[],
+  start: number,
+): { value: number; next: number } | null {
+  let total = 0;
+  let current = 0;
+  let i = start;
+  let consumed = false;
+  let lastScale = Infinity;
+  while (i < tokens.length) {
+    const tok = tokens[i];
+    if (tok === "و" && consumed) {
+      // «و» only continues the number if a number word follows.
+      const after = tokens[i + 1];
+      if (after !== undefined && (after in FA_ONES || after in FA_SCALES)) {
+        i += 1;
+        continue;
+      }
+      break;
+    }
+    if (tok in FA_ONES) {
+      current += FA_ONES[tok];
+      consumed = true;
+      i += 1;
+      continue;
+    }
+    if (tok in FA_SCALES) {
+      const scale = FA_SCALES[tok];
+      if (scale >= lastScale && total > 0) break;
+      total += (current || 1) * scale;
+      current = 0;
+      lastScale = scale;
+      consumed = true;
+      i += 1;
+      continue;
+    }
+    if (tok === "نیم" && tokens[i + 1] in FA_SCALES) {
+      total += FA_SCALES[tokens[i + 1]] / 2;
+      consumed = true;
+      i += 2;
+      continue;
+    }
+    break;
+  }
+  if (!consumed) return null;
+  return { value: total + current, next: i };
+}
+
 export function parseLocalProposal(raw: string): TransactionProposal | null {
-  const t = faDigits(raw).replace(/[,٬]/g, "");
-  const m = t.match(
-    /(\d+(?:\.\d+)?)\s*(میلیارد|میلیون|هزار)?\s*(تومان|تومن|ریال)?/,
-  );
-  if (!m) return null;
-  let amount = parseFloat(m[1]);
-  if (m[2] === "هزار") amount *= 1_000;
-  if (m[2] === "میلیون") amount *= 1_000_000;
-  if (m[2] === "میلیارد") amount *= 1_000_000_000;
-  if (m[3] === "ریال") amount /= 10;
+  const normalized = faDigits(raw)
+    .replace(/[,٬]/g, "")
+    .replace(/‌/g, " ")
+    .replace(/[؟?!.,،؛:«»"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const tokens = normalized.split(" ").filter(Boolean);
+
+  let amount: number | null = null;
+  let amountSpan: [number, number] | null = null; // token range consumed by amount
+  let colloquial = false;
+
+  for (let i = 0; i < tokens.length && amount === null; i += 1) {
+    const tok = tokens[i];
+    const digitMatch = tok.match(/^(\d+(?:\.\d+)?)$/);
+    if (digitMatch) {
+      let value = parseFloat(digitMatch[1]);
+      let next = i + 1;
+      // «۵۰ هزار» / «۲ میلیون و ۵۰۰ هزار» style digit + scale phrases.
+      if (tokens[next] in FA_SCALES) {
+        let total = value * FA_SCALES[tokens[next]];
+        next += 1;
+        while (
+          tokens[next] === "و" &&
+          tokens[next + 1] !== undefined &&
+          (/^\d+(?:\.\d+)?$/.test(tokens[next + 1]) ||
+            tokens[next + 1] in FA_ONES)
+        ) {
+          const part = /^\d/.test(tokens[next + 1])
+            ? { value: parseFloat(tokens[next + 1]), next: next + 2 }
+            : parseFaNumberWords(tokens, next + 1);
+          if (!part) break;
+          let partValue = part.value;
+          let partNext = part.next;
+          if (tokens[partNext] in FA_SCALES) {
+            partValue *= FA_SCALES[tokens[partNext]];
+            partNext += 1;
+          }
+          total += partValue;
+          next = partNext;
+        }
+        value = total;
+      }
+      amount = value;
+      amountSpan = [i, next];
+      break;
+    }
+    if (tok in FA_ONES || tok in FA_SCALES || tok === "نیم") {
+      const parsed = parseFaNumberWords(tokens, i);
+      if (parsed && parsed.value > 0) {
+        amount = parsed.value;
+        amountSpan = [i, parsed.next];
+        break;
+      }
+    }
+  }
+  if (amount === null || !amountSpan || amount <= 0) return null;
+
+  // Currency word right after the amount (or anywhere) decides units.
+  const after = tokens[amountSpan[1]];
+  const hasToman = after === "تومان" || after === "تومن";
+  const hasRial = after === "ریال";
+  if (hasRial) amount /= 10;
+  // Colloquial speech: «پنجاه تومن خرج شد» means ۵۰٬۰۰۰ تومان.
+  if (hasToman && amount < 1000) {
+    amount *= 1_000;
+    colloquial = true;
+  }
   amount = Math.round(amount);
   if (!amount || amount <= 0) return null;
 
-  const incomeWords = /(حقوق|درآمد|گرفتم|واریز|دریافت|فروختم|پول اومد|پول آمد)/;
-  const type = incomeWords.test(raw) ? "income" : "spending";
-  const cleaned = raw
-    .replace(m[0], " ")
-    .replace(/(تومان|تومن|ریال|هزار|میلیون|میلیارد|خرج کردم|خریدم|دادم|پرداخت کردم|گرفتم|ثبت کن|اضافه کن|هزینه|درآمد)/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const incomeWords =
+    /(حقوق|درآمد|گرفتم|واریز|دریافت|فروختم|پول اومد|پول آمد|پول اومده|دستمزد|یارانه)/;
+  const type = incomeWords.test(normalized) ? "income" : "spending";
+
+  let date = moment().format("YYYY-MM-DD");
+  if (/(پریروز)/.test(normalized))
+    date = moment().subtract(2, "day").format("YYYY-MM-DD");
+  else if (/(دیروز)/.test(normalized))
+    date = moment().subtract(1, "day").format("YYYY-MM-DD");
+
+  const stopWords = new Set([
+    "تومان", "تومن", "ریال", "خرج", "کردم", "خریدم", "دادم", "پرداخت",
+    "گرفتم", "ثبت", "کن", "اضافه", "هزینه", "درآمد", "شد", "امروز",
+    "دیروز", "پریروز", "برای", "بابت", "واسه", "رو", "را", "به", "از",
+    "یه", "یک",
+  ]);
+  const categoryTokens = tokens.filter(
+    (tok, idx) =>
+      (idx < amountSpan![0] || idx >= amountSpan![1]) && !stopWords.has(tok),
+  );
+  const category = categoryTokens.join(" ").trim();
+
   return {
     type,
     amount,
-    category: (cleaned || (type === "income" ? "درآمد" : "هزینه")).slice(0, 60),
-    date: moment().format("YYYY-MM-DD"),
+    category: (category || (type === "income" ? "درآمد" : "هزینه")).slice(0, 60),
+    date,
+    note: colloquial
+      ? "مبلغ گفتاری حساب شد (مثلاً «پنجاه تومن» = ۵۰٬۰۰۰ تومان)؛ اگر درست نیست لغو کن."
+      : undefined,
   };
 }
 

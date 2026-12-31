@@ -56,8 +56,12 @@ export async function setUserName(raw: string): Promise<string> {
   nameCache = trimmed ? trimmed : null;
   loadedCache = true;
   notify();
+  // Persist for real: if the write fails (e.g. the database was busy),
+  // retry once so the welcome screen does not come back next launch.
   try {
-    await setSetting(USER_NAME_KEY, trimmed);
+    if (!(await setSetting(USER_NAME_KEY, trimmed))) {
+      await setSetting(USER_NAME_KEY, trimmed);
+    }
   } catch {}
   return trimmed;
 }

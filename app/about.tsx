@@ -1,15 +1,19 @@
 import { Div, IconSymbol, Mother, Span } from "@/components/Elements";
-import { Colors } from "@/constants/Colors";
-import {useColorScheme, useColors } from "@/hooks/useColorScheme";
+import { useColors } from "@/hooks/useColorScheme";
+import Constants from "expo-constants";
+import { router } from "expo-router";
 import {
   Image,
   Linking,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  View,
 } from "react-native";
 
 const contactEmail = "pooyabehravesh@gmail.com";
+const NIST_REPO_URL = "https://github.com/MajorMorteza/Nist";
+const PARA_REPO_URL = "https://github.com/pooyabe/Para";
 
 export default function AboutPage() {
   const colors = useColors();
@@ -41,6 +45,10 @@ export default function AboutPage() {
           >
             مدیریت مالی، ساده و بی‌دردسر
           </Span>
+          <Span style={[styles.versionLine, { color: colors.muted }]}>
+            nist نسخهٔ {Constants.expoConfig?.version} (
+            {Constants.expoConfig?.android?.versionCode})
+          </Span>
         </Div>
 
         <Div
@@ -66,8 +74,112 @@ export default function AboutPage() {
             بنویس و راحت بفهم پولت کجا رفته.
           </Span>
           <Span style={[styles.body, { color: colors.muted }]}>
-            نیست (nist) نسخهٔ آلفا 0.0.7، بازطراحی WinUI 3 از اپ متن‌باز Para ساختهٔ pooyabe است و با همان لایسنس AGPL-3.0-or-later منتشر می‌شود.
+            نیست (nist) فورک و بازطراحی WinUI 3 از اپ متن‌باز Para ساختهٔ
+            pooyabe است و با همان لایسنس AGPL-3.0-or-later منتشر می‌شود.
           </Span>
+        </Div>
+
+        <Div
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.divider },
+          ]}
+        >
+          <Div style={styles.sectionHeading}>
+            <IconSymbol
+              type="Ionicons"
+              name="logo-github"
+              size={21}
+              color={colors.tint}
+            />
+            <Span type="defaultSemiBold" style={styles.sectionTitle}>
+              مخزن‌های گیت‌هاب
+            </Span>
+          </Div>
+          <TouchableOpacity
+            accessibilityRole="link"
+            accessibilityLabel="مخزن نیست در گیت‌هاب"
+            onPress={() => Linking.openURL(NIST_REPO_URL)}
+            style={styles.repoRow}
+          >
+            <View style={styles.repoText}>
+              <Span type="defaultSemiBold">مخزن نیست (nist)</Span>
+              <Span style={[styles.repoUrl, { color: colors.tint }]}>
+                github.com/MajorMorteza/Nist
+              </Span>
+            </View>
+            <IconSymbol
+              type="Ionicons"
+              name="open-outline"
+              size={18}
+              color={colors.muted}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="link"
+            accessibilityLabel="مخزن Para در گیت‌هاب"
+            onPress={() => Linking.openURL(PARA_REPO_URL)}
+            style={styles.repoRow}
+          >
+            <View style={styles.repoText}>
+              <Span type="defaultSemiBold">مخزن Para (پروژهٔ اصلی)</Span>
+              <Span style={[styles.repoUrl, { color: colors.tint }]}>
+                github.com/pooyabe/Para
+              </Span>
+            </View>
+            <IconSymbol
+              type="Ionicons"
+              name="open-outline"
+              size={18}
+              color={colors.muted}
+            />
+          </TouchableOpacity>
+          <Span style={[styles.body, { color: colors.muted }]}>
+            نیست فورک Para است؛ سورس هر دو پروژه متن‌باز و در دسترس است.
+          </Span>
+        </Div>
+
+        <Div
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.divider },
+          ]}
+        >
+          <Div style={styles.sectionHeading}>
+            <IconSymbol
+              type="Ionicons"
+              name="document-text-outline"
+              size={21}
+              color={colors.tint}
+            />
+            <Span type="defaultSemiBold" style={styles.sectionTitle}>
+              لایسنس‌ها و لاگ‌ها
+            </Span>
+          </Div>
+          <Span style={[styles.body, { color: colors.muted }]}>
+            نیست و Para با لایسنس AGPL-3.0-or-later؛ تشخیص گفتار آفلاین
+            tinyasr با GPL-3.0-or-later و Silero VAD با لایسنس MIT منتشر
+            می‌شوند.
+          </Span>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="لاگ‌ها"
+            onPress={() => router.navigate("/logs")}
+            style={styles.repoRow}
+          >
+            <View style={styles.repoText}>
+              <Span type="defaultSemiBold">لاگ‌ها</Span>
+              <Span style={{ color: colors.muted }}>
+                لاگ محلی روی همین گوشی؛ اشتراک‌گذاری و پاک‌کردن
+              </Span>
+            </View>
+            <IconSymbol
+              type="Ionicons"
+              name="chevron-back-outline"
+              size={18}
+              color={colors.muted}
+            />
+          </TouchableOpacity>
         </Div>
 
         <Div
@@ -174,6 +286,26 @@ const styles = StyleSheet.create({
   tagline: {
     marginTop: 8,
     fontSize: 14,
+  },
+  versionLine: {
+    marginTop: 6,
+    fontSize: 13,
+  },
+  repoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 10,
+    minHeight: 52,
+    paddingVertical: 6,
+  },
+  repoText: {
+    flex: 1,
+    rowGap: 2,
+  },
+  repoUrl: {
+    direction: "ltr",
+    textAlign: "right",
+    fontSize: 13,
   },
   card: {
     borderWidth: 1,

@@ -1,5 +1,10 @@
 # Changes
 
+## nist 0.0.12 (9 Dey 1405)
+
+- Settings reorganized into four groups agreed with Morteza: «دستیار و ثبت صوتی» (AI assistant key/model, voice entry method and Persian model), «ظاهر و ویجت» (style/palette/light-dark/animations, widget & Quick Settings guide on its own page), «داده‌ها و امنیت» (backup/restore, app lock & fingerprint, categories, reminders) and «درباره» (version, local logs, help, privacy, licenses). Summary card on top (logo, user name, version, lock and voice-entry status chips) plus settings search across every item. All previous sub-pages keep their routes; nothing was removed
+- About now links both repositories: nist (https://github.com/MajorMorteza/Nist) and Para (https://github.com/pooyabe/Para), with clear attribution that nist is a fork of Para, plus the live app version and a licenses section (AGPL-3.0-or-later for nist/Para, GPL-3.0-or-later tinyasr, MIT Silero VAD)
+
 ## nist 0.0.11 (9 Dey 1405)
 
 - Optional app lock (Settings → «قفل برنامه»): numeric PIN 4–8 digits with confirm entry, stored only as a salted PBKDF2 hash on the phone (never plain text, never logged), plus optional fingerprint unlock through the platform BiometricPrompt with the USE_BIOMETRIC permission. Lock screen with a palette/style-aware PIN pad on launch and when returning from the background (30 s grace), growing delay after wrong PINs, change/disable only after entering the current PIN, and a clear no-recovery warning before enabling. Widget/Quick Settings/shortcut voice entry waits behind the lock instead of recording. Local log records lock events without the PIN

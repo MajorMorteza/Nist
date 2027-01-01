@@ -1,5 +1,9 @@
 # Changes
 
+## nist 0.2 beta (11 Dey 1405)
+
+- Fix restoring a backup file failing on Android with «Unsupported scheme for location 'content://…'»: the document picker was used with `copyToCacheDirectory: false`, so it returned a `content://` URI that the legacy `readAsStringAsync` cannot read, and every import failed before parsing — including a valid Para backup. The picked file is now copied into the app cache (`copyToCacheDirectory: true`, a `file://` URI), with a new-API `File.text()` fallback if a `content://` URI still comes back. Restore stays transactional, so a failed import leaves existing data untouched. Version numbering follows the published 0.1 beta: this build is 0.2 beta (versionCode 17)
+
 ## nist 0.0.15 (10 Dey 1405)
 
 - Fix three offline voice-entry parser mistakes found by testing realistic spoken sentences: «و نیم» after a scale is no longer dropped («یک میلیون و نیم حقوق گرفتم» = ۱٬۵۰۰٬۰۰۰, «۲ میلیون و نیم» = ۲٬۵۰۰٬۰۰۰, and «نیم» no longer leaks into the category); a quantity/unit/weekday number no longer wins over the real amount («دو تا نون خریدم پنجاه هزار تومن» = ۵۰٬۰۰۰ not ۲, «سه شنبه پنجاه هزار تومن بنزین زدم» = ۵۰٬۰۰۰ not ۳ — a number with هزار/میلیون or a currency word is preferred); and the verb decides income vs spending («حقوق کارگر رو دادم پنج میلیون تومن» is spending, «حقوق گرفتم» stays income)

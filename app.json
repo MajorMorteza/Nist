@@ -2,7 +2,7 @@
   "expo": {
     "name": "nist",
     "slug": "nist",
-    "version": "0.0.15",
+    "version": "0.2-beta",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "nist",
@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.nist.app"
     },
     "android": {
-      "versionCode": 15,
+      "versionCode": 17,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#023841"

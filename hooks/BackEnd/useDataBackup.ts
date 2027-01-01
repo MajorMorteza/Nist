@@ -383,7 +383,11 @@ export function useDataBackup() {
           "application/vnd.ms-excel",
           "application/octet-stream",
         ],
-        copyToCacheDirectory: false, // Prevents copying into Expo Go's unreadable root cache
+        // Copy into the app cache so asset.uri is a file:// URI. Without the
+        // copy Android hands back a content:// URI, which the legacy
+        // readAsStringAsync rejects with "Unsupported scheme for location"
+        // (seen on device restoring a Para backup, 11 Dey 1405).
+        copyToCacheDirectory: true,
       });
 
       if (picked.canceled) return;
@@ -391,9 +395,9 @@ export function useDataBackup() {
       const asset = picked.assets?.[0];
       if (!asset) return;
 
-      // With copyToCacheDirectory: false, asset.uri is a content:// URI on Android,
-      // which readAsStringAsync can read in both Expo Go and production builds.
-      const csv = await readAsStringAsync(asset.uri);
+      const csv = asset.uri.startsWith("content://")
+        ? await new File(asset.uri).text()
+        : await readAsStringAsync(asset.uri);
       const summary = await restoreBackupText(csv);
 
       bumpDataRevision();
